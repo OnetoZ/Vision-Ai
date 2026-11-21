@@ -23,7 +23,6 @@ import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
 import AdminDashboard from "./pages/AdminDashboard";
 import MaintenanceReports from "./pages/MaintenanceReports";
-import YouTubeIntelligence from "./pages/YouTubeIntelligence";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -95,8 +94,6 @@ const App = () => (
               <Route path="/insights" element={<ProtectedRoute><Insights /></ProtectedRoute>} />
               <Route path="/reports" element={<ProtectedRoute><Reports /></ProtectedRoute>} />
               <Route path="/maintenance" element={<ProtectedRoute><MaintenanceReports /></ProtectedRoute>} />
-              <Route path="/youtube" element={<ProtectedRoute><YouTubeIntelligence /></ProtectedRoute>} />
-              <Route path="/youtube/:tab" element={<ProtectedRoute><YouTubeIntelligence /></ProtectedRoute>} />
               <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
               <Route path="*" element={<NotFound />} />
             </Routes>

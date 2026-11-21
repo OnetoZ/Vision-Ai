@@ -15,7 +15,6 @@ import {
   Eye,
   Target,
   LogOut,
-  Youtube,
   Shield,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -24,7 +23,6 @@ import { useAuth } from '@/hooks/useAuth';
 const navItems = [
   { icon: LayoutDashboard, label: 'Dashboard', path: '/' },
   { icon: Users, label: 'Competitors', path: '/competitors' },
-  { icon: Youtube, label: 'YouTube Intelligence', path: '/youtube' },
   { icon: Target, label: 'Gap Finder', path: '/gap-finder' },
   { icon: DollarSign, label: 'Pricing Analysis', path: '/pricing' },
   { icon: FileText, label: 'Content Tracker', path: '/content' },

@@ -1,11 +1,19 @@
+import os
+from pathlib import Path
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase
 from config import get_settings
 
 settings = get_settings()
 
+BACKEND_DIR = Path(__file__).resolve().parent
+
 db_url = settings.DATABASE_URL
-if db_url.startswith("postgres://"):
+if "sqlite" in db_url and "///./" in db_url:
+    db_file = db_url.split("///./")[-1]
+    db_path = BACKEND_DIR / db_file
+    db_url = f"sqlite+aiosqlite:///{db_path}"
+elif db_url.startswith("postgres://"):
     db_url = db_url.replace("postgres://", "postgresql+asyncpg://", 1)
 elif db_url.startswith("postgresql://") and "+asyncpg" not in db_url:
     db_url = db_url.replace("postgresql://", "postgresql+asyncpg://", 1)
