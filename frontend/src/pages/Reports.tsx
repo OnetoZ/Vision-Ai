@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Globe,
   Gauge,
@@ -29,7 +29,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { useLighthouseReport, LighthouseRegion } from '@/hooks/useReports';
+import { useVisionReport, VisionRegion } from '@/hooks/useReports';
 import { useCompetitors } from '@/hooks/useCompetitors';
 import { toast } from 'sonner';
 
@@ -40,21 +40,35 @@ const Reports = () => {
   const [inputUrl, setInputUrl] = useState(defaultUrl);
   const [activeUrl, setActiveUrl] = useState(defaultUrl);
   const [device, setDevice] = useState<'mobile' | 'desktop'>('mobile');
+  const [auditTimestamp, setAuditTimestamp] = useState<number>(() => Date.now());
   const [expandedSection, setExpandedSection] = useState<string | null>('performance');
   const [showPassed, setShowPassed] = useState<Record<string, boolean>>({});
 
-  const { data: audit, isLoading, refetch, isFetching } = useLighthouseReport(activeUrl, device);
+  // Sync initial URL if competitors load
+  useEffect(() => {
+    if (competitors && competitors.length > 0 && activeUrl === 'https://www.onetoztechnologies.com/') {
+      const firstUrl = competitors[0].url;
+      setInputUrl(firstUrl);
+      setActiveUrl(firstUrl);
+    }
+  }, [competitors]);
 
-  const handleRunAudit = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (!inputUrl.trim()) return;
-    let formatted = inputUrl.trim();
+  const { data: audit, isLoading, isFetching } = useVisionReport(activeUrl, device, auditTimestamp);
+
+  const handleRunAudit = (overrideUrl?: string, overrideDevice?: 'mobile' | 'desktop') => {
+    const rawUrl = overrideUrl !== undefined ? overrideUrl : inputUrl;
+    if (!rawUrl.trim()) return;
+    let formatted = rawUrl.trim();
     if (!formatted.startsWith('http://') && !formatted.startsWith('https://')) {
       formatted = `https://${formatted}`;
     }
+    setInputUrl(formatted);
     setActiveUrl(formatted);
-    refetch();
-    toast.success(`Running global Lighthouse audit for ${formatted}...`);
+    if (overrideDevice) {
+      setDevice(overrideDevice);
+    }
+    setAuditTimestamp(Date.now());
+    toast.success(`Running Vision audit for ${formatted}...`);
   };
 
   const getScoreColor = (score: number) => {
@@ -79,20 +93,27 @@ const Reports = () => {
 
   const handleExportJson = () => {
     if (!audit) return;
+    const hostname = (() => {
+      try {
+        return new URL(audit.url).hostname;
+      } catch {
+        return 'domain';
+      }
+    })();
     const blob = new Blob([JSON.stringify(audit, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `lighthouse-audit-${new URL(audit.url).hostname}.json`;
+    a.download = `vision-audit-${hostname}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    toast.success('Lighthouse report exported as JSON!');
+    toast.success('Vision audit exported as JSON!');
   };
 
   return (
     <AppLayout>
       <Header
-        title="Global Lighthouse Audits & Web Vitals"
+        title="Global Vision Audits & Web Vitals"
         subtitle="Worldwide multi-region performance, Accessibility, Best Practices, SEO & AI Agent readiness"
       >
         <div className="flex items-center gap-2">
@@ -103,7 +124,7 @@ const Reports = () => {
             size="sm"
             onClick={() => handleRunAudit()}
             disabled={isLoading || isFetching}
-            className="bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 h-8 text-xs"
+            className="bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 h-8 text-xs font-semibold"
           >
             <RefreshCw className={cn("w-3.5 h-3.5", (isLoading || isFetching) && "animate-spin")} />
             Re-run Audit
@@ -112,31 +133,56 @@ const Reports = () => {
       </Header>
 
       <div className="p-6 space-y-6">
-        {/* URL Input & Audit Control Bar */}
+        {/* URL Input & Audit Control Bar with Run Button right next to the link */}
         <div className="glass-card rounded-2xl p-4 sm:p-5 shadow-lg border border-border/60">
-          <form onSubmit={handleRunAudit} className="flex flex-col md:flex-row items-center gap-3">
-            <div className="relative flex-1 w-full">
-              <Globe className="w-4 h-4 text-primary absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={inputUrl}
-                onChange={(e) => setInputUrl(e.target.value)}
-                placeholder="Enter URL (e.g. https://www.onetoztechnologies.com/)"
-                className="w-full pl-10 pr-4 py-2.5 bg-background/60 border border-border rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all font-mono"
-              />
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleRunAudit();
+            }}
+            className="flex flex-col md:flex-row items-center gap-3"
+          >
+            {/* Input and Run Button paired together */}
+            <div className="flex-1 flex items-center gap-2 w-full">
+              <div className="relative flex-1">
+                <Globe className="w-4 h-4 text-primary absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={inputUrl}
+                  onChange={(e) => setInputUrl(e.target.value)}
+                  placeholder="Enter any domain (e.g. https://www.kalviumlabs.ai/)"
+                  className="w-full pl-10 pr-4 py-2.5 bg-background/60 border border-border rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all font-mono"
+                />
+              </div>
+              <Button
+                type="submit"
+                disabled={isLoading || isFetching}
+                className="px-5 py-2.5 bg-gradient-to-r from-primary to-accent hover:opacity-90 text-primary-foreground font-semibold rounded-xl text-sm shadow-md transition-all gap-1.5 shrink-0 h-10"
+              >
+                {isLoading || isFetching ? (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    Running...
+                  </>
+                ) : (
+                  <>
+                    <Zap className="w-3.5 h-3.5" />
+                    Run
+                  </>
+                )}
+              </Button>
             </div>
 
-            {/* Quick Competitor Selector */}
+            {/* Quick Tracked Site Selector */}
             {competitors && competitors.length > 0 && (
               <select
-                className="w-full md:w-auto px-3 py-2.5 bg-background/60 border border-border rounded-xl text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 font-medium cursor-pointer"
+                className="w-full md:w-auto px-3 py-2.5 bg-background/60 border border-border rounded-xl text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 font-medium cursor-pointer shrink-0 h-10"
                 onChange={(e) => {
                   if (e.target.value) {
-                    setInputUrl(e.target.value);
-                    setActiveUrl(e.target.value);
+                    handleRunAudit(e.target.value);
                   }
                 }}
-                defaultValue=""
+                value={activeUrl}
               >
                 <option value="" disabled>Select Tracked Site...</option>
                 {competitors.map((c) => (
@@ -148,12 +194,12 @@ const Reports = () => {
             )}
 
             {/* Device Toggle */}
-            <div className="flex items-center bg-secondary/60 p-1 rounded-xl border border-border shrink-0">
+            <div className="flex items-center bg-secondary/60 p-1 rounded-xl border border-border shrink-0 h-10">
               <button
                 type="button"
-                onClick={() => setDevice('mobile')}
+                onClick={() => handleRunAudit(inputUrl, 'mobile')}
                 className={cn(
-                  "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all",
+                  "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all h-8",
                   device === 'mobile' ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -161,34 +207,15 @@ const Reports = () => {
               </button>
               <button
                 type="button"
-                onClick={() => setDevice('desktop')}
+                onClick={() => handleRunAudit(inputUrl, 'desktop')}
                 className={cn(
-                  "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all",
+                  "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all h-8",
                   device === 'desktop' ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 <Monitor className="w-3.5 h-3.5" /> Desktop
               </button>
             </div>
-
-            {/* Run Button */}
-            <Button
-              type="submit"
-              disabled={isLoading || isFetching}
-              className="w-full md:w-auto px-5 py-2.5 bg-gradient-to-r from-primary to-accent hover:opacity-90 text-primary-foreground font-semibold rounded-xl text-sm shadow-md transition-all gap-2 shrink-0"
-            >
-              {isLoading || isFetching ? (
-                <>
-                  <RefreshCw className="w-4 h-4 animate-spin" />
-                  Running Global Audit...
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-4 h-4" />
-                  Run Global Audit
-                </>
-              )}
-            </Button>
           </form>
 
           {/* Audit Metadata Info Bar */}
@@ -196,12 +223,13 @@ const Reports = () => {
             <div className="mt-4 pt-3 border-t border-border/40 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
               <div className="flex items-center gap-3">
                 <span className="flex items-center gap-1 text-emerald-400 font-medium">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> State: {audit.state}
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  {audit.is_live_audit ? "Live HTTP Analyzed" : "State: succeeded"}
                 </span>
                 <span>•</span>
                 <span>Device: <strong className="text-foreground">{audit.device}</strong></span>
                 <span>•</span>
-                <span>Lighthouse: <strong className="text-foreground">v{audit.version}</strong></span>
+                <span>Engine: <strong className="text-foreground">{audit.version || "Vision v13.5.0"}</strong></span>
                 <span>•</span>
                 <span>Throttling: <strong className="text-foreground">Slow 4G</strong></span>
               </div>
@@ -283,7 +311,7 @@ const Reports = () => {
                   Global Regional Performance Scores
                 </h3>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Real-time Lighthouse simulation across 7 Google Cloud edge regions worldwide
+                  Real-time Vision simulation across 7 Google Cloud edge regions worldwide (India asia-south1 optimal node)
                 </p>
               </div>
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -405,10 +433,10 @@ const Reports = () => {
           </div>
         )}
 
-        {/* Detailed Lighthouse Audits Accordion (5 Categories) */}
+        {/* Detailed Vision Audits Accordion (5 Categories) */}
         {audit && (
           <div className="space-y-3">
-            <h3 className="font-bold text-foreground text-base">Lighthouse Audits Breakdown</h3>
+            <h3 className="font-bold text-foreground text-base">Vision Audits Breakdown</h3>
             <p className="text-xs text-muted-foreground">Review passed, failed, and diagnostic items for each category</p>
 
             {/* 1. Performance Accordion */}

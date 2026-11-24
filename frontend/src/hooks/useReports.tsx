@@ -14,7 +14,7 @@ export interface Report {
   created_at: string;
 }
 
-export interface LighthouseRegion {
+export interface VisionRegion {
   id: string;
   region: string;
   location: string;
@@ -29,12 +29,19 @@ export interface LighthouseRegion {
   status: string;
 }
 
-export interface LighthouseAuditReport {
+export type LighthouseRegion = VisionRegion;
+
+export interface VisionAuditReport {
   url: string;
   device: string;
   state: string;
   version: string;
   requested_at: string;
+  is_live_audit?: boolean;
+  ttfb_ms?: number;
+  status_code?: number;
+  title?: string;
+  meta_description?: string;
   emulated_device: string;
   network_throttling: string;
   scores: {
@@ -59,7 +66,7 @@ export interface LighthouseAuditReport {
     css_size: string;
     image_size: string;
   };
-  regions: LighthouseRegion[];
+  regions: VisionRegion[];
   audits: {
     performance: {
       score: number;
@@ -94,21 +101,28 @@ export interface LighthouseAuditReport {
   };
 }
 
-export const useLighthouseReport = (url?: string, device: string = 'mobile') => {
+export type LighthouseAuditReport = VisionAuditReport;
+
+export const useVisionReport = (url?: string, device: string = 'mobile', timestamp?: number) => {
   const { user } = useAuth();
 
   return useQuery({
-    queryKey: ['lighthouse-report', url, device, user?.id],
-    queryFn: async (): Promise<LighthouseAuditReport> => {
-      const endpoint = url 
-        ? `/reports/lighthouse?url=${encodeURIComponent(url)}&device=${device}`
-        : `/reports/lighthouse?device=${device}`;
+    queryKey: ['vision-report', url, device, timestamp, user?.id],
+    queryFn: async (): Promise<VisionAuditReport> => {
+      const params = new URLSearchParams();
+      if (url) params.append('url', url);
+      params.append('device', device);
+      if (timestamp) params.append('_t', String(timestamp));
+
+      const endpoint = `/reports/vision?${params.toString()}`;
       return await fetchApi(endpoint);
     },
     enabled: !!user,
-    staleTime: 1000 * 60 * 5, // 5 min cache
+    staleTime: 0, // Always allow fresh audit runs when requested
   });
 };
+
+export const useLighthouseReport = useVisionReport;
 
 export const useReports = () => {
   const { user } = useAuth();
