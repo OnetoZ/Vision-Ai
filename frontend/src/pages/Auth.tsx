@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
-import { Mail, Lock, User, Loader2, Phone, Briefcase, Globe, Target, ArrowRight, ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { Mail, Lock, User, Users, Loader2, Phone, Briefcase, Globe, Target, ArrowRight, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { fetchApi } from '@/lib/api';
 import { useAuthContext } from '@/lib/auth';
 
@@ -52,10 +52,10 @@ const Auth = () => {
           password,
           full_name: fullName,
           mobile_number: mobileNumber,
-          brand_name: "",
-          website_url: "",
-          industry: "",
-          target_audience: "",
+          brand_name: brandName,
+          website_url: websiteUrl,
+          industry,
+          target_audience: targetAudience,
         }),
       });
 
