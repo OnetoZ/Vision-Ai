@@ -74,7 +74,7 @@ const AddCompetitorModal = ({ children, open, onOpenChange }: AddCompetitorModal
         <Dialog open={isOpen} onOpenChange={setOpen}>
             <DialogTrigger asChild>
                 {children || (
-                    <Button className="bg-gradient-to-r from-primary to-accent text-primary-foreground font-semibold hover:opacity-90 transition-opacity gap-2 shadow-md">
+                    <Button className="rounded-full mauve-btn-primary gap-2 h-9 px-4 text-xs">
                         <Plus className="w-4 h-4" />
                         <span>Add Competitor</span>
                     </Button>
@@ -133,7 +133,7 @@ const AddCompetitorModal = ({ children, open, onOpenChange }: AddCompetitorModal
                         <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                             Cancel
                         </Button>
-                        <Button type="submit" disabled={addCompetitor.isPending} className="bg-gradient-to-r from-primary to-accent text-primary-foreground font-semibold hover:opacity-90">
+                        <Button type="submit" disabled={addCompetitor.isPending} className="rounded-full mauve-btn-primary px-5">
                             {addCompetitor.isPending ? (
                                 <>
                                     <Loader2 className="w-4 h-4 mr-2 animate-spin" />

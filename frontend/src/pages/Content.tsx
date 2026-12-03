@@ -197,10 +197,10 @@ const Content = () => {
                                         className={cn(
                                           "text-[10px]",
                                           isHash
-                                            ? "border-purple-500/30 text-purple-400 bg-purple-500/10"
+                                            ? "border-[#8f6b97]/35 dark:border-[#c8a8ce]/35 text-[#6b4675] dark:text-[#dfc4e5] bg-[#c8a8ce]/20 dark:bg-[#c8a8ce]/15"
                                             : isErrorStatus
-                                            ? "border-amber-500/30 text-amber-400 bg-amber-500/10"
-                                            : "border-emerald-500/30 text-emerald-400 bg-emerald-500/10"
+                                              ? "border-amber-500/35 text-amber-600 dark:text-amber-400 bg-amber-500/10"
+                                              : "border-emerald-500/35 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10"
                                         )}
                                       >
                                         {isHash ? 'SPA Section' : `HTTP ${statusCode}`}
