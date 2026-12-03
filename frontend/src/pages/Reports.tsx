@@ -144,7 +144,7 @@ const Reports = () => {
             size="sm"
             onClick={handleAnalyzeWithAI}
             disabled={!audit || isLoading || isFetching || generateInsights.isPending}
-            className="bg-gradient-to-r from-primary to-accent hover:opacity-90 text-primary-foreground gap-1.5 h-8 text-xs font-semibold shadow-sm"
+            className="rounded-full mauve-btn-primary gap-1.5 h-8 px-4 text-xs"
           >
             {generateInsights.isPending ? (
               <>
@@ -208,7 +208,7 @@ const Reports = () => {
               <Button
                 type="submit"
                 disabled={isLoading || isFetching}
-                className="px-5 py-2.5 bg-gradient-to-r from-primary to-accent hover:opacity-90 text-primary-foreground font-semibold rounded-xl text-sm shadow-md transition-all gap-1.5 shrink-0 h-10"
+                className="px-5 py-2.5 mauve-btn-primary rounded-full text-sm gap-1.5 shrink-0 h-10"
               >
                 {isLoading || isFetching ? (
                   <>
@@ -612,8 +612,8 @@ const Reports = () => {
                             rc.code >= 200 && rc.code < 300
                               ? "border-emerald-500/40 text-emerald-400 bg-emerald-500/10"
                               : rc.code >= 300 && rc.code < 400
-                              ? "border-amber-500/40 text-amber-400 bg-amber-500/10"
-                              : "border-rose-500/40 text-rose-400 bg-rose-500/10"
+                                ? "border-amber-500/40 text-amber-400 bg-amber-500/10"
+                                : "border-rose-500/40 text-rose-400 bg-rose-500/10"
                           )}
                         >
                           {rc.code === 0 ? 'ERR' : rc.code}
@@ -750,8 +750,8 @@ const Reports = () => {
                               req.status_code >= 200 && req.status_code < 300
                                 ? "border-emerald-500/40 text-emerald-400"
                                 : req.status_code >= 300 && req.status_code < 400
-                                ? "border-amber-500/40 text-amber-400"
-                                : "border-rose-500/40 text-rose-400 bg-rose-500/10"
+                                  ? "border-amber-500/40 text-amber-400"
+                                  : "border-rose-500/40 text-rose-400 bg-rose-500/10"
                             )}
                           >
                             {req.status_code === 0 ? 'ERR' : req.status_code}

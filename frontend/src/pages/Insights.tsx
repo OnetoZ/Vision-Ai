@@ -213,7 +213,7 @@ const Insights = () => {
               <Button
                 type="submit"
                 disabled={generateInsights.isPending}
-                className="flex-1 h-10 bg-gradient-to-r from-primary to-accent text-primary-foreground font-semibold rounded-xl text-xs gap-1.5"
+                className="flex-1 h-10 mauve-btn-primary rounded-full text-xs gap-1.5"
               >
                 {generateInsights.isPending ? (
                   <>
@@ -345,10 +345,10 @@ const Insights = () => {
               </div>
 
               <div className="space-y-2">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-purple-400">AI Agent / LLM Prompts</p>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#d4b8db]">AI Agent / LLM Prompts</p>
                 <div className="flex flex-wrap gap-1.5">
                   {aggregatedKeywords.aiQueries.map((kw, idx) => (
-                    <Badge key={idx} variant="outline" className="text-xs bg-purple-500/10 border-purple-500/30 text-foreground cursor-pointer" onClick={() => handleCopy(kw, `aiq-${idx}`, `Copied "${kw}"`)}>
+                    <Badge key={idx} variant="outline" className="text-xs bg-[#c8a8ce]/10 border-[#c8a8ce]/30 text-foreground cursor-pointer hover:bg-[#c8a8ce]/20" onClick={() => handleCopy(kw, `aiq-${idx}`, `Copied "${kw}"`)}>
                       {kw}
                     </Badge>
                   ))}
@@ -387,7 +387,7 @@ const Insights = () => {
               <Button
                 onClick={() => handleGenerateFromReport()}
                 disabled={generateInsights.isPending}
-                className="bg-gradient-to-r from-primary to-accent text-primary-foreground gap-2"
+                className="rounded-full mauve-btn-primary gap-2 px-5"
               >
                 {generateInsights.isPending ? (
                   <>
@@ -543,7 +543,7 @@ const Insights = () => {
                           size="sm"
                           variant={insight.is_actioned ? 'outline' : 'default'}
                           onClick={() => markAsActioned.mutate({ id: insight.id, actioned: !insight.is_actioned })}
-                          className={cn(!insight.is_actioned && 'bg-gradient-to-r from-primary to-accent text-primary-foreground')}
+                          className={cn(!insight.is_actioned && 'rounded-full mauve-btn-primary')}
                         >
                           <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
                           {insight.is_actioned ? 'Completed (Reopen)' : 'Mark Actioned'}

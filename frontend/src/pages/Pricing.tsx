@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { useTheme } from 'next-themes';
 import { Info, Zap, Shield, Target, Sparkles, RefreshCw, Download } from 'lucide-react';
 import AppLayout from '@/components/layout/AppLayout';
 import Header from '@/components/layout/Header';
@@ -18,12 +19,27 @@ import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 
 const Pricing = () => {
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme !== 'light';
+  const [planTab, setPlanTab] = useState<'all' | 'priced' | 'custom'>('all');
   const { data: monitorData = [], isLoading, extractPricing } = usePriceMonitor();
 
   const allPlans = monitorData.flatMap((c) =>
     c.plans.map((p) => ({ ...p, competitorName: c.name }))
   );
   const pricedPlans = allPlans.filter((p) => p.price !== null && p.price > 0);
+  const customPlans = allPlans.filter((p) => p.price === null);
+  const filteredMonitorData = monitorData
+    .map((item) => ({
+      ...item,
+      plans: item.plans.filter((p) => {
+        if (planTab === 'priced') return p.price !== null && p.price > 0;
+        if (planTab === 'custom') return p.price === null;
+        return true;
+      }),
+    }))
+    .filter((item) => item.plans.length > 0);
+  const visiblePlansCount = filteredMonitorData.reduce((sum, item) => sum + item.plans.length, 0);
   const entryAvg = pricedPlans.length
     ? Math.round(pricedPlans.reduce((sum, p) => sum + (p.price || 0), 0) / pricedPlans.length)
     : 0;
@@ -32,7 +48,7 @@ const Pricing = () => {
   const getStrategyIcon = (strategy: string) => {
     if (strategy.toLowerCase().includes('aggressive')) return <Zap className="w-4 h-4 text-warning" />;
     if (strategy.toLowerCase().includes('public')) return <Shield className="w-4 h-4 text-primary" />;
-    if (strategy.toLowerCase().includes('custom')) return <Sparkles className="w-4 h-4 text-accent" />;
+    if (strategy.toLowerCase().includes('custom')) return <Sparkles className="w-4 h-4 text-[#7c5286] dark:text-[#dfc4e5]" />;
     return <Target className="w-4 h-4 text-success" />;
   };
 
@@ -40,7 +56,7 @@ const Pricing = () => {
     switch (tier) {
       case 'Entry': return 'bg-secondary text-muted-foreground';
       case 'Mid': return 'bg-primary/10 text-primary border-primary/20';
-      case 'Premium': return 'bg-accent/10 text-accent border-accent/20';
+      case 'Premium': return 'bg-[#c8a8ce]/20 dark:bg-[#c8a8ce]/15 text-[#6b4675] dark:text-[#dfc4e5] border-[#8f6b97]/30 dark:border-[#c8a8ce]/30';
       case 'Enterprise': return 'bg-success/10 text-success border-success/20';
       default: return 'bg-secondary';
     }
@@ -76,7 +92,7 @@ const Pricing = () => {
           size="sm"
           onClick={() => extractPricing.mutate()}
           disabled={extractPricing.isPending}
-          className="bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 h-8 text-xs"
+          className="rounded-full mauve-btn-primary gap-1.5 h-8 px-4 text-xs"
         >
           <RefreshCw className={cn("w-3.5 h-3.5", extractPricing.isPending && "animate-spin")} />
           {extractPricing.isPending ? 'Scanning Pricing Pages...' : 'Scan Real Pricing'}
@@ -84,10 +100,49 @@ const Pricing = () => {
       </Header>
 
       <div className="p-6 space-y-6">
+        {/* Highlighted Page Tabs */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex flex-wrap items-center gap-1 rounded-full border border-zinc-200 dark:border-white/[0.08] bg-zinc-100/90 dark:bg-[#09080b] p-1">
+            <button
+              type="button"
+              onClick={() => setPlanTab('all')}
+              className={cn(
+                'rounded-full px-3 py-1 text-[11px] font-medium whitespace-nowrap transition-all flex items-center gap-1.5',
+                planTab === 'all' ? 'helios-pill-tab-active' : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
+              )}
+            >
+              <span>All Plans</span>
+              <span className="px-1.5 rounded-full bg-black/[0.08] dark:bg-white/[0.12] text-[10px]">{allPlans.length}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPlanTab('priced')}
+              className={cn(
+                'rounded-full px-3 py-1 text-[11px] font-medium whitespace-nowrap transition-all flex items-center gap-1.5',
+                planTab === 'priced' ? 'helios-pill-tab-active' : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
+              )}
+            >
+              <span>Priced Tiers</span>
+              <span className="px-1.5 rounded-full bg-black/[0.08] dark:bg-white/[0.12] text-[10px]">{pricedPlans.length}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPlanTab('custom')}
+              className={cn(
+                'rounded-full px-3 py-1 text-[11px] font-medium whitespace-nowrap transition-all flex items-center gap-1.5',
+                planTab === 'custom' ? 'helios-pill-tab-active' : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
+              )}
+            >
+              <span>Custom / Contact</span>
+              <span className="px-1.5 rounded-full bg-black/[0.08] dark:bg-white/[0.12] text-[10px]">{customPlans.length}</span>
+            </button>
+          </div>
+        </div>
+
         {/* Price Monitor Table */}
-        <div className="glass-card rounded-xl overflow-hidden shadow-sm">
-          <div className="px-5 py-4 border-b border-border flex items-center justify-between">
-            <h3 className="font-semibold text-foreground">Extracted Pricing Plans ({allPlans.length})</h3>
+        <div className="glass-card rounded-2xl overflow-hidden shadow-sm">
+          <div className="px-5 py-4 border-b border-zinc-200/80 dark:border-white/[0.07] flex items-center justify-between flex-wrap gap-2">
+            <h3 className="font-semibold text-foreground">Extracted Pricing Plans ({visiblePlansCount})</h3>
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <Info className="w-3.5 h-3.5" />
               <span>Only real public pricing extracted from live websites is displayed</span>
@@ -115,19 +170,21 @@ const Pricing = () => {
                       </div>
                     </td>
                   </tr>
-                ) : allPlans.length === 0 ? (
+                ) : visiblePlansCount === 0 ? (
                   <tr>
                     <td colSpan={6} className="px-5 py-12 text-center text-muted-foreground">
-                      <p className="font-medium text-foreground mb-1">No public pricing plans extracted yet</p>
+                      <p className="font-medium text-foreground mb-1">
+                        {allPlans.length > 0 ? 'No plans match the selected tab' : 'No public pricing plans extracted yet'}
+                      </p>
                       <p className="text-xs mb-4">Click &quot;Scan Real Pricing&quot; above to inspect your competitors&apos; /pricing and /plans pages live.</p>
-                      <Button size="sm" onClick={() => extractPricing.mutate()} disabled={extractPricing.isPending}>
+                      <Button size="sm" className="rounded-full mauve-btn-primary px-5" onClick={() => extractPricing.mutate()} disabled={extractPricing.isPending}>
                         <RefreshCw className={cn("w-3.5 h-3.5 mr-2", extractPricing.isPending && "animate-spin")} />
                         Scan Real Pricing Now
                       </Button>
                     </td>
                   </tr>
                 ) : (
-                  monitorData.map((item) =>
+                  filteredMonitorData.map((item) =>
                     item.plans.map((plan, idx) => (
                       <tr key={plan.id} className="hover:bg-secondary/50 transition-colors group">
                         <td className="px-5 py-4">
@@ -185,12 +242,12 @@ const Pricing = () => {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Chart */}
-          <div className="glass-card rounded-xl p-5">
+          <div className="glass-card rounded-2xl p-5">
             <div className="flex items-center justify-between mb-6">
-              <h3 className="font-semibold text-foreground">Tier Price Comparison</h3>
-              <div className="flex gap-4 text-[10px] uppercase font-bold">
-                <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-primary" /> Plan 1</div>
-                <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-accent" /> Plan 2</div>
+              <h3 className="font-semibold text-zinc-900 dark:text-white">Tier Price Comparison</h3>
+              <div className="flex gap-4 text-[10px] uppercase font-bold text-zinc-600 dark:text-zinc-300">
+                <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-[#7c5286] dark:bg-[#d8b9de]" /> Plan 1</div>
+                <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-[#8b7f93]" /> Plan 2</div>
               </div>
             </div>
             <div className="h-[250px]">
@@ -200,15 +257,32 @@ const Pricing = () => {
                 </div>
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
-                  <RechartsBarChart data={chartData} barGap={4}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(222, 30%, 18%)" vertical={false} />
-                    <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: 'hsl(215, 20%, 55%)', fontSize: 10 }} />
-                    <YAxis axisLine={false} tickLine={false} tick={{ fill: 'hsl(215, 20%, 55%)', fontSize: 10 }} />
+                  <RechartsBarChart data={chartData} barGap={6} margin={{ top: 8, right: 16, left: 4, bottom: 8 }}>
+                    <defs>
+                      <linearGradient id="pricingBarPlan1" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor={isDark ? '#ead2ef' : '#9d6ca8'} stopOpacity={0.95} />
+                        <stop offset="100%" stopColor={isDark ? '#9e78a6' : '#653d6f'} stopOpacity={0.75} />
+                      </linearGradient>
+                      <linearGradient id="pricingBarPlan2" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#a196aa" stopOpacity={0.9} />
+                        <stop offset="100%" stopColor="#6c6274" stopOpacity={0.65} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke={isDark ? 'rgba(255,255,255,0.06)' : 'rgba(24,24,27,0.08)'} vertical={false} />
+                    <XAxis dataKey="name" interval={0} axisLine={false} tickLine={false} tick={{ fill: isDark ? '#c4bccb' : '#3f3f46', fontSize: 11, fontWeight: 500 }} />
+                    <YAxis axisLine={false} tickLine={false} tick={{ fill: isDark ? '#8b8392' : '#52525b', fontSize: 11 }} />
                     <Tooltip
-                      contentStyle={{ backgroundColor: 'hsl(222, 47%, 10%)', border: '1px solid hsl(222, 30%, 18%)', borderRadius: '8px' }}
+                      formatter={(value: any, name: any) => [`${primaryCurrency}${Number(value).toLocaleString()}`, name === 'entry' ? 'Plan 1' : 'Plan 2']}
+                      contentStyle={{
+                        backgroundColor: isDark ? '#16131a' : '#ffffff',
+                        color: isDark ? '#f4f4f5' : '#18181b',
+                        border: isDark ? '1px solid rgba(200,168,206,0.3)' : '1px solid rgba(113,113,122,0.25)',
+                        borderRadius: '12px',
+                        fontSize: '12px',
+                      }}
                     />
-                    <Bar dataKey="entry" fill="hsl(189, 94%, 53%)" radius={[2, 2, 0, 0]} />
-                    <Bar dataKey="mid" fill="hsl(262, 80%, 60%)" radius={[2, 2, 0, 0]} />
+                    <Bar dataKey="entry" fill="url(#pricingBarPlan1)" radius={[6, 6, 0, 0]} maxBarSize={36} />
+                    <Bar dataKey="mid" fill="url(#pricingBarPlan2)" radius={[6, 6, 0, 0]} maxBarSize={36} />
                   </RechartsBarChart>
                 </ResponsiveContainer>
               )}

@@ -91,10 +91,10 @@ const ActivityFeed = () => {
   const isLoading = gapsLoading || insightsLoading;
 
   return (
-    <div className="glass-card rounded-xl overflow-hidden flex flex-col h-full">
-      <div className="px-5 py-4 border-b border-border flex items-center justify-between">
-        <h3 className="font-semibold text-foreground">Timeline</h3>
-        <Button variant="ghost" size="sm" className="text-primary hover:text-primary" onClick={() => navigate('/insights')}>
+    <div className="rounded-2xl border border-zinc-200/90 dark:border-white/[0.08] bg-white/95 dark:bg-[#09080b] overflow-hidden flex flex-col h-full shadow-sm dark:shadow-none">
+      <div className="px-5 py-4 border-b border-zinc-200/80 dark:border-white/[0.07] flex items-center justify-between">
+        <h3 className="text-sm sm:text-base font-semibold text-zinc-900 dark:text-white">Timeline</h3>
+        <Button variant="ghost" size="sm" className="helios-pill-tab py-1 px-3 h-7 text-[11px]" onClick={() => navigate('/insights')}>
           Full Feed
         </Button>
       </div>
