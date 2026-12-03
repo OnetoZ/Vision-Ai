@@ -13,9 +13,10 @@ from models.product import Product, ProductSnapshot
 from models.pricing import PricingPlan, PricingSnapshot
 from models.gap import CompetitorGap
 from models.insight import AIInsight
+from models.vision_report import VisionReport
 
 __all__ = [
     "User", "Competitor", "CompanyProfile", "Service", "Solution", "ContentItem",
     "CrawlRun", "Page", "SEOFinding", "SEOScore", "ContentSnapshot",
-    "Product", "ProductSnapshot", "PricingPlan", "PricingSnapshot", "CompetitorGap", "AIInsight",
+    "Product", "ProductSnapshot", "PricingPlan", "PricingSnapshot", "CompetitorGap", "AIInsight", "VisionReport",
 ]

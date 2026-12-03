@@ -1,17 +1,33 @@
 import { useState } from 'react';
-import { Plus, Search, Filter, MoreVertical, ExternalLink, Clock, Activity, Trash2, RefreshCw, Loader2, Globe } from 'lucide-react';
+import { Plus, Search, Filter, MoreVertical, ExternalLink, Clock, Activity, Trash2, RefreshCw, Loader2, Globe, Pencil } from 'lucide-react';
 import AppLayout from '@/components/layout/AppLayout';
 import Header from '@/components/layout/Header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { cn } from '@/lib/utils';
-import { useCompetitors } from '@/hooks/useCompetitors';
+import { useCompetitors, Competitor } from '@/hooks/useCompetitors';
 import { formatDistanceToNow } from 'date-fns';
 import AddCompetitorModal from '@/components/competitors/AddCompetitorModal';
 
@@ -29,13 +45,37 @@ const formatLastScanned = (timeStr?: string | null) => {
 const Competitors = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [editingComp, setEditingComp] = useState<Competitor | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editType, setEditType] = useState<'direct' | 'indirect' | 'aspirational'>('direct');
 
   const {
     competitors,
     isLoading,
+    updateCompetitor,
     deleteCompetitor,
     rescanCompetitor
   } = useCompetitors();
+
+  const openEditDialog = (comp: Competitor) => {
+    setEditingComp(comp);
+    setEditName(comp.name);
+    const currentType = comp.competitor_type;
+    setEditType(
+      currentType === 'indirect' || currentType === 'aspirational' ? currentType : 'direct'
+    );
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingComp || !editName.trim()) return;
+    await updateCompetitor.mutateAsync({
+      id: editingComp.id,
+      name: editName.trim(),
+      competitor_type: editingComp.competitor_type === 'self' ? undefined : editType,
+    });
+    setEditingComp(null);
+  };
 
   const getStatusEmoji = (url: string) => {
     const emojis = ['🏢', '⚡', '🚀', '💼', '🌐', '📊', '🎯', '💡'];
@@ -110,7 +150,7 @@ const Competitors = () => {
               Start tracking your competitors by adding their website URLs. We'll automatically scrape and analyze their SEO, content, and pricing strategies.
             </p>
             <AddCompetitorModal>
-              <Button className="bg-gradient-primary">
+              <Button className="bg-gradient-to-r from-primary to-accent text-primary-foreground font-semibold hover:opacity-90">
                 <Plus className="w-4 h-4 mr-2" />
                 Add Your First Competitor
               </Button>
@@ -127,8 +167,8 @@ const Competitors = () => {
                 className="glass-card-hover rounded-xl p-5 animate-fade-in"
               >
                 <div className="flex items-start justify-between mb-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-xl bg-secondary flex items-center justify-center text-2xl overflow-hidden">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-12 h-12 rounded-xl bg-secondary flex items-center justify-center text-2xl overflow-hidden shrink-0">
                       <img
                         src={`https://s2.googleusercontent.com/s2/favicons?domain=${new URL(competitor.url).hostname}&sz=128`}
                         alt=""
@@ -139,14 +179,18 @@ const Competitors = () => {
                         }}
                       />
                     </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h3 className="font-semibold text-foreground">{competitor.name}</h3>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="font-semibold text-foreground truncate">{competitor.name}</h3>
                         <span className={cn(
-                          'text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-md font-bold',
-                          competitor.competitor_type === 'self' ? 'bg-primary text-primary-foreground' : 'bg-accent/10 text-accent'
+                          'text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-md font-bold shrink-0',
+                          competitor.competitor_type === 'self'
+                            ? 'bg-primary text-primary-foreground'
+                            : 'bg-accent/10 text-accent'
                         )}>
-                          {competitor.competitor_type === 'self' ? 'My Company' : 'Competitor'}
+                          {competitor.competitor_type === 'self'
+                            ? 'My Company'
+                            : competitor.competitor_type}
                         </span>
                       </div>
                       <a
@@ -160,35 +204,52 @@ const Competitors = () => {
                       </a>
                     </div>
                   </div>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon" className="text-muted-foreground">
-                        <MoreVertical className="w-4 h-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem
-                        onClick={() => rescanCompetitor.mutate(competitor)}
-                        disabled={rescanCompetitor.isPending}
-                      >
-                        <RefreshCw className="w-4 h-4 mr-2" />
-                        Rescan Now
-                      </DropdownMenuItem>
-                      <DropdownMenuItem>
-                        <ExternalLink className="w-4 h-4 mr-2" />
-                        View Details
-                      </DropdownMenuItem>
-                      {competitor.competitor_type !== 'self' && (
-                        <DropdownMenuItem
-                          className="text-destructive"
-                          onClick={() => deleteCompetitor.mutate(competitor.id)}
-                        >
-                          <Trash2 className="w-4 h-4 mr-2" />
-                          Remove
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      title="Edit"
+                      className="text-muted-foreground hover:text-primary h-8 w-8"
+                      onClick={() => openEditDialog(competitor)}
+                    >
+                      <Pencil className="w-4 h-4" />
+                    </Button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="text-muted-foreground h-8 w-8">
+                          <MoreVertical className="w-4 h-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => openEditDialog(competitor)}>
+                          <Pencil className="w-4 h-4 mr-2" />
+                          Edit
                         </DropdownMenuItem>
-                      )}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                        <DropdownMenuItem
+                          onClick={() => rescanCompetitor.mutate(competitor)}
+                          disabled={rescanCompetitor.isPending}
+                        >
+                          <RefreshCw className="w-4 h-4 mr-2" />
+                          Rescan Now
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() => window.open(competitor.url, '_blank', 'noopener,noreferrer')}
+                        >
+                          <ExternalLink className="w-4 h-4 mr-2" />
+                          View Details
+                        </DropdownMenuItem>
+                        {competitor.competitor_type !== 'self' && (
+                          <DropdownMenuItem
+                            className="text-destructive"
+                            onClick={() => deleteCompetitor.mutate(competitor.id)}
+                          >
+                            <Trash2 className="w-4 h-4 mr-2" />
+                            Remove
+                          </DropdownMenuItem>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
                 </div>
 
                 <div className="space-y-3">
@@ -230,7 +291,7 @@ const Competitors = () => {
                   </div>
                   <div className="flex items-center gap-1">
                     <Activity className="w-3 h-3" />
-                    {competitor.metadata?.title ? 'Analyzed' : 'Pending'}
+                    {competitor.latest_crawl_status === 'completed' ? 'Analyzed' : 'Pending'}
                   </div>
                 </div>
               </div>
@@ -238,6 +299,59 @@ const Competitors = () => {
           </div>
         )}
       </div>
+
+      {/* Edit Competitor Dialog — Name & Competitor Type (Direct / Indirect / Aspirational) only */}
+      <Dialog open={!!editingComp} onOpenChange={(open) => !open && setEditingComp(null)}>
+        <DialogContent className="glass-card sm:max-w-[400px]">
+          <form onSubmit={handleSaveEdit}>
+            <DialogHeader>
+              <DialogTitle>Edit Competitor</DialogTitle>
+              <DialogDescription>
+                Update the name{editingComp?.competitor_type !== 'self' ? ' and competitor type' : ''}.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-name">Name</Label>
+                <Input
+                  id="edit-name"
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="bg-background/50"
+                  required
+                />
+              </div>
+
+              {editingComp?.competitor_type !== 'self' && (
+                <div className="space-y-2">
+                  <Label htmlFor="edit-type">Competitor Type</Label>
+                  <Select
+                    value={editType}
+                    onValueChange={(value: 'direct' | 'indirect' | 'aspirational') => setEditType(value)}
+                  >
+                    <SelectTrigger id="edit-type" className="bg-background/50">
+                      <SelectValue placeholder="Select type" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="direct">Direct</SelectItem>
+                      <SelectItem value="indirect">Indirect</SelectItem>
+                      <SelectItem value="aspirational">Aspirational</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setEditingComp(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={updateCompetitor.isPending} className="bg-gradient-to-r from-primary to-accent text-primary-foreground font-semibold hover:opacity-90">
+                {updateCompetitor.isPending ? 'Saving...' : 'Save'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </AppLayout>
   );
 };

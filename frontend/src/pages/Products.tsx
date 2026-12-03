@@ -16,7 +16,7 @@ import {
 
 const Products = () => {
   const { competitors, isLoading: compLoading } = useCompetitors();
-  const { data: products, isLoading: prodLoading } = useProducts();
+  const { data: products, isLoading: prodLoading, extractProducts } = useProducts();
 
   const isLoading = compLoading || prodLoading;
   
@@ -34,8 +34,18 @@ const Products = () => {
     <AppLayout>
       <Header
         title="Products & Offerings"
-        subtitle="Catalog of all products and services extracted from your competitors"
-      />
+        subtitle="Catalog of real products and services extracted from your tracked websites"
+      >
+        <Button
+          size="sm"
+          onClick={() => extractProducts.mutate()}
+          disabled={extractProducts.isPending || !competitors?.length}
+          className="bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 h-8 text-xs"
+        >
+          <RefreshCw className={cn("w-3.5 h-3.5", extractProducts.isPending && "animate-spin")} />
+          {extractProducts.isPending ? 'Extracting...' : 'Extract Real Offerings'}
+        </Button>
+      </Header>
       <div className="p-6 space-y-6">
         {/* Summary Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

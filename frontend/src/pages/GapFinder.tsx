@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import AppLayout from '@/components/layout/AppLayout';
 import Header from '@/components/layout/Header';
 import { Card, CardContent } from '@/components/ui/card';
@@ -15,11 +15,9 @@ import {
   AlertTriangle,
   TrendingUp,
   BarChart,
-  Youtube,
   Globe,
 } from 'lucide-react';
 import { useGapFinder } from '@/hooks/useGapFinder';
-import { useYouTubeGaps, useYouTubeCompetitors } from '@/hooks/useYouTubeCompetitors';
 import { cn } from '@/lib/utils';
 import { useCompetitors } from '@/hooks/useCompetitors';
 
@@ -45,11 +43,8 @@ export interface FinalSuggestion {
 }
 
 const GapFinder = () => {
-  const [activeTab, setActiveTab] = useState<'website' | 'youtube'>('website');
   const { data: analysis, isLoading, generateAnalysis, isGenerating } = useGapFinder();
   const { competitors } = useCompetitors();
-  const { gaps: ytGaps, isLoading: isYtGapsLoading, generateGaps: generateYtGaps } = useYouTubeGaps();
-  const { competitors: ytCompetitors } = useYouTubeCompetitors();
 
   // Combine feature and pricing gaps from hook
   const featureGaps = analysis?.feature_gaps || [];
@@ -97,66 +92,24 @@ const GapFinder = () => {
           title="Market Gap Finder" 
           subtitle="Deep competitive analysis and strategic growth opportunities"
         >
-          {activeTab === 'website' ? (
-            <Button 
-              onClick={() => generateAnalysis()} 
-              disabled={isGenerating || competitors?.length === 0}
-              className="bg-primary text-primary-foreground hover:bg-primary/90 shadow-md transition-all gap-2"
-            >
-              {isGenerating ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Analyzing Market...
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-4 h-4" />
-                  Run AI Gap Analysis
-                </>
-              )}
-            </Button>
-          ) : (
-            <Button 
-              onClick={() => generateYtGaps && generateYtGaps.mutate && generateYtGaps.mutate()} 
-              disabled={isYtGapsLoading || ytCompetitors?.length === 0}
-              className="bg-red-600 hover:bg-red-700 text-white shadow-md transition-all gap-2"
-            >
-              {isYtGapsLoading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Discovering Content Gaps...
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-4 h-4" />
-                  Discover YouTube Gaps
-                </>
-              )}
-            </Button>
-          )}
+          <Button 
+            onClick={() => generateAnalysis()} 
+            disabled={isGenerating || competitors?.length === 0}
+            className="bg-primary text-primary-foreground hover:bg-primary/90 shadow-md transition-all gap-2"
+          >
+            {isGenerating ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                Analyzing Market...
+              </>
+            ) : (
+              <>
+                <Sparkles className="w-4 h-4" />
+                Run AI Gap Analysis
+              </>
+            )}
+          </Button>
         </Header>
-
-        {/* Tab Switcher */}
-        <div className="flex items-center gap-2 border-b border-border/60 pb-3">
-          <Button
-            variant={activeTab === 'website' ? 'default' : 'outline'}
-            size="sm"
-            className="gap-2 text-xs font-semibold"
-            onClick={() => setActiveTab('website')}
-          >
-            <Globe className="w-3.5 h-3.5" />
-            Website & Product Gaps ({allWebsiteGaps.length})
-          </Button>
-          <Button
-            variant={activeTab === 'youtube' ? 'default' : 'outline'}
-            size="sm"
-            className="gap-2 text-xs font-semibold"
-            onClick={() => setActiveTab('youtube')}
-          >
-            <Youtube className="w-3.5 h-3.5 text-red-500" />
-            YouTube Content Gaps ({ytGaps?.length || 0})
-          </Button>
-        </div>
 
         {/* AI Insight Summary Banner */}
         <Card className="glass-card border-l-4 border-l-primary overflow-hidden">
@@ -167,17 +120,13 @@ const GapFinder = () => {
             <div>
               <h3 className="text-base font-bold text-foreground">AI Opportunity Intelligence</h3>
               <p className="text-muted-foreground text-xs mt-1 leading-relaxed">
-                {activeTab === 'website'
-                  ? `Analyzing market positioning across ${competitors?.length || 0} competitors. Discover feature whitespace, pricing discrepancies, and positioning advantages.`
-                  : `Evaluating ${ytCompetitors?.length || 0} competitor channels for high-demand, underserved video topics and formats.`}
+                Analyzing market positioning across {competitors?.length || 0} competitors. Discover feature whitespace, pricing discrepancies, and positioning advantages.
               </p>
             </div>
           </CardContent>
         </Card>
 
-        {/* ── TAB 1: WEBSITE GAPS ── */}
-        {activeTab === 'website' && (
-          <div>
+        <div>
             {isGenerating || isLoading ? (
               <Card className="glass-card mt-4">
                 <CardContent className="p-16 text-center">
@@ -260,76 +209,6 @@ const GapFinder = () => {
               </div>
             )}
           </div>
-        )}
-
-        {/* ── TAB 2: YOUTUBE GAPS ── */}
-        {activeTab === 'youtube' && (
-          <div>
-            {isYtGapsLoading ? (
-              <Card className="glass-card mt-4">
-                <CardContent className="p-16 text-center">
-                  <div className="relative w-14 h-14 mx-auto mb-4">
-                    <div className="absolute inset-0 border-4 border-red-500/20 rounded-full" />
-                    <div className="absolute inset-0 border-4 border-red-500 border-t-transparent rounded-full animate-spin" />
-                    <Youtube className="w-5 h-5 text-red-500 absolute inset-0 m-auto animate-pulse" />
-                  </div>
-                  <h3 className="text-lg font-bold text-foreground mb-1">Scanning Video Topic Landscape...</h3>
-                  <p className="text-muted-foreground text-xs max-w-sm mx-auto">
-                    Comparing audience search intent and competitor video frequency.
-                  </p>
-                </CardContent>
-              </Card>
-            ) : (!ytGaps || ytGaps.length === 0) ? (
-              <Card className="glass-card mt-4">
-                <CardContent className="p-12 text-center">
-                  <Youtube className="w-12 h-12 text-red-500/40 mx-auto mb-3" />
-                  <h3 className="text-lg font-bold text-foreground mb-1">No YouTube Gaps Detected Yet</h3>
-                  <p className="text-muted-foreground text-xs max-w-md mx-auto mb-6">
-                    {ytCompetitors.length === 0
-                      ? 'Add YouTube channels in the YouTube Intelligence tab to track topic opportunities.'
-                      : 'Click Discover YouTube Gaps to identify untapped video concepts.'}
-                  </p>
-                  {ytCompetitors.length === 0 ? (
-                    <Button size="sm" onClick={() => window.location.href = '/youtube'}>
-                      Configure YouTube Channels
-                    </Button>
-                  ) : (
-                    <Button size="sm" className="bg-red-600 hover:bg-red-700 text-white" onClick={() => generateYtGaps?.mutate?.()}>
-                      <Sparkles className="w-4 h-4 mr-2" />
-                      Discover YouTube Gaps
-                    </Button>
-                  )}
-                </CardContent>
-              </Card>
-            ) : (
-              <div className="space-y-4 mt-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {ytGaps.map((gap: any, idx: number) => (
-                    <Card key={gap.id || idx} className="glass-card border-l-4 border-l-red-500 overflow-hidden hover:border-red-500/60 transition-all">
-                      <CardContent className="p-5 space-y-3">
-                        <div className="flex items-start justify-between gap-2">
-                          <h4 className="font-bold text-foreground text-sm">{gap.topic}</h4>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border border-red-500/20 bg-red-500/10 text-red-400 shrink-0">
-                            Score: {gap.opportunity_score || 85}/100
-                          </span>
-                        </div>
-                        <p className="text-xs text-muted-foreground leading-relaxed">
-                          {gap.description || 'High audience interest with low direct competitor coverage.'}
-                        </p>
-                        <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-2 border-t border-border/40">
-                          <span>Competition: <strong className="text-foreground capitalize">{gap.competition_level || 'Low'}</strong></span>
-                          {gap.evidence?.target_audience && (
-                            <span>Audience: <strong className="text-foreground">{gap.evidence.target_audience}</strong></span>
-                          )}
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
       </div>
     </AppLayout>
   );

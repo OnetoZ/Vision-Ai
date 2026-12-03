@@ -110,6 +110,15 @@
     background-clip: text;
   }
 
+  .bg-gradient-primary {
+    background: var(--gradient-primary);
+    color: hsl(var(--primary-foreground));
+  }
+
+  .bg-gradient-primary:hover {
+    opacity: 0.92;
+  }
+
   .glow-effect {
     box-shadow: var(--shadow-glow);
   }

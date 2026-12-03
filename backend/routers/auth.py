@@ -1,5 +1,6 @@
 import uuid
 import os
+from datetime import datetime, timezone, timedelta
 from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -22,13 +23,57 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 def get_db_factory():
-    return async_session
+    return async_session()
 
 
 async def ensure_self_competitor(user: User, db: AsyncSession, background_tasks: BackgroundTasks):
     stmt = select(Competitor).where(Competitor.user_id == user.id, Competitor.competitor_type == "self")
     res = await db.execute(stmt)
-    if res.scalar_one_or_none():
+    existing_comp = res.scalar_one_or_none()
+
+    if existing_comp:
+        # Check if self competitor has ever completed a crawl; if stuck/failed/unscanned, auto-crawl it
+        completed_stmt = (
+            select(CrawlRun)
+            .where(CrawlRun.competitor_id == existing_comp.id, CrawlRun.status == "completed")
+            .limit(1)
+        )
+        if (await db.execute(completed_stmt)).scalar_one_or_none():
+            return
+
+        active_stmt = (
+            select(CrawlRun)
+            .where(
+                CrawlRun.competitor_id == existing_comp.id,
+                CrawlRun.status.in_(["queued", "crawling", "analyzing"]),
+            )
+            .order_by(CrawlRun.created_at.desc())
+        )
+        active_runs = (await db.execute(active_stmt)).scalars().all()
+        now = datetime.now(timezone.utc)
+        has_fresh_active = False
+        for r in active_runs:
+            created_at = r.created_at.replace(tzinfo=timezone.utc) if r.created_at and r.created_at.tzinfo is None else r.created_at
+            if created_at and (now - created_at) <= timedelta(minutes=2):
+                has_fresh_active = True
+            else:
+                r.status = "failed"
+                r.error_message = "Recovered stale initial crawl"
+
+        if has_fresh_active:
+            return
+
+        existing_comp.status = "crawling"
+        crawl_id = str(uuid.uuid4())
+        crawl_run = CrawlRun(
+            id=crawl_id,
+            competitor_id=existing_comp.id,
+            status="queued",
+        )
+        db.add(crawl_run)
+        await db.commit()
+        if background_tasks:
+            background_tasks.add_task(run_crawl, existing_comp.id, crawl_id, get_db_factory)
         return
 
     brand_name = user.brand_name or user.full_name or "My Company"
@@ -121,6 +166,7 @@ async def login(request: LoginRequest, background_tasks: BackgroundTasks, db: As
         if not verify_password(request.password, user.password_hash):
             raise HTTPException(status_code=401, detail="Incorrect email or password")
 
+    await ensure_self_competitor(user, db, background_tasks)
     token = create_access_token(user.id, user.email)
     return TokenResponse(access_token=token, user=UserResponse.model_validate(user))
 
@@ -162,6 +208,7 @@ async def google_login(request: GoogleLoginRequest, background_tasks: Background
         else:
             raise HTTPException(status_code=400, detail="Please use the Sign Up tab to provide your company details first.")
 
+    await ensure_self_competitor(user, db, background_tasks)
     token = create_access_token(user.id, user.email)
     return TokenResponse(access_token=token, user=UserResponse.model_validate(user))
 

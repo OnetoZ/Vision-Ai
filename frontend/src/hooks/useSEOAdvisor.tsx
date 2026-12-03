@@ -6,6 +6,11 @@ export interface SEOAdvisorData {
   id: string;
   name: string;
   url: string;
+  has_scan?: boolean;
+  source?: string;
+  pages_crawled?: number;
+  critical_issues?: number;
+  total_issues?: number;
   scores: {
     onPage: number;
     technical: number;
@@ -14,10 +19,20 @@ export interface SEOAdvisorData {
   };
   suggestions?: string[];
   details: {
-    onPage: { checks: any[] };
-    technical: { checks: any[] };
-    content: { checks: any[] };
+    onPage: { checks: { label: string; score: number; issue?: string | null }[] };
+    technical: { checks: { label: string; score: number; issue?: string | null }[] };
+    content: { checks: { label: string; score: number; issue?: string | null }[] };
   };
+}
+
+export interface SEOHistoryPoint {
+  date: string | null;
+  label: string;
+  is_self: boolean;
+  name: string;
+  overall: number;
+  technical: number;
+  content: number;
 }
 
 export const useSEOAdvisor = (competitorId?: string) => {
@@ -30,9 +45,26 @@ export const useSEOAdvisor = (competitorId?: string) => {
       try {
         const url = competitorId ? `/seo/scores/${competitorId}` : '/seo/overview';
         const response = await fetchApi(url);
-        // The API returns { "seo_data": [...] }
         return response.seo_data || [];
-      } catch (err) {
+      } catch {
+        return [];
+      }
+    },
+    enabled: !!user,
+  });
+};
+
+export const useSEOHistory = () => {
+  const { user } = useAuth();
+
+  return useQuery({
+    queryKey: ['seo-history', user?.id],
+    queryFn: async (): Promise<SEOHistoryPoint[]> => {
+      if (!user) return [];
+      try {
+        const response = await fetchApi('/seo/history');
+        return response?.history || [];
+      } catch {
         return [];
       }
     },
