@@ -7,6 +7,8 @@ export interface ContentFeedItem {
   id: string;
   title: string;
   url: string;
+  path?: string;
+  status_code?: number;
   snippet?: string;
   word_count?: number;
   discovered_at?: string | null;
@@ -16,6 +18,7 @@ export interface ContentMonitorData {
   id: string;
   name: string;
   url: string;
+  competitor_type?: string;
   articleCount: number;
   avgWordCount?: number;
   publishingFrequency: string;
@@ -47,7 +50,7 @@ export const useContentTracker = () => {
     },
     onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ['content-overview'] });
-      toast.success(`Synced ${res?.synced_pages ?? 0} real pages!`);
+      toast.success(`Synced ${res?.synced_pages ?? 0} real routes & pages!`);
     },
     onError: (err: unknown) => {
       toast.error((err as Error).message || 'Failed to sync content');

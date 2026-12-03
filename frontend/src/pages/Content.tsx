@@ -1,5 +1,5 @@
-import React from 'react';
-import { FileText, ExternalLink, TrendingUp, BarChart3, Info, RefreshCw, Flame } from 'lucide-react';
+import React, { useState } from 'react';
+import { FileText, ExternalLink, TrendingUp, BarChart3, Info, RefreshCw, Flame, ChevronDown, ChevronUp, Globe } from 'lucide-react';
 import AppLayout from '@/components/layout/AppLayout';
 import Header from '@/components/layout/Header';
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,11 @@ import { useContentTracker } from '@/hooks/useContentTracker';
 
 const Content = () => {
   const { data: trackerData, isLoading, refetch, syncContent } = useContentTracker();
+  const [expandedSiteIds, setExpandedSiteIds] = useState<Record<string, boolean>>({});
+
+  const toggleSiteDropdown = (id: string) => {
+    setExpandedSiteIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   const getMomentumBadge = (momentum: string) => {
     switch (momentum) {
@@ -16,8 +21,6 @@ const Content = () => {
         return 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20';
       case 'Medium':
         return 'text-amber-500 bg-amber-500/10 border-amber-500/20';
-      case 'Low':
-        return 'text-muted-foreground bg-secondary border-border';
       default:
         return 'text-muted-foreground bg-secondary border-border';
     }
@@ -33,17 +36,17 @@ const Content = () => {
   return (
     <AppLayout>
       <Header
-        title="Content Tracker"
-        subtitle="Real crawled pages, word counts, and indexed content across tracked sites"
+        title="Content & Route Tracker"
+        subtitle="Click any company below to expand all discovered routes, pages, status codes, and word counts"
       >
         <Button
           size="sm"
           onClick={() => syncContent.mutate()}
           disabled={syncContent.isPending}
-          className="bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 h-8 text-xs"
+          className="bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 h-8 text-xs font-semibold"
         >
           <RefreshCw className={cn("w-3.5 h-3.5", syncContent.isPending && "animate-spin")} />
-          {syncContent.isPending ? 'Syncing Pages...' : 'Sync Real Pages'}
+          {syncContent.isPending ? 'Checking All Routes...' : 'Sync All Routes'}
         </Button>
       </Header>
 
@@ -53,10 +56,10 @@ const Content = () => {
           <div className="metric-card">
             <div className="flex items-center gap-2 text-primary mb-3">
               <FileText className="w-4 h-4" />
-              <span className="text-sm text-muted-foreground">Indexed Real Pages</span>
+              <span className="text-sm text-muted-foreground">Total Discovered Routes &amp; Pages</span>
             </div>
             <p className="text-3xl font-bold text-foreground">{totalArticles}</p>
-            <p className="text-xs text-muted-foreground mt-1">Crawled across tracked domains</p>
+            <p className="text-xs text-muted-foreground mt-1">Across all tracked domains</p>
           </div>
 
           <div className="metric-card">
@@ -65,7 +68,7 @@ const Content = () => {
               <span className="text-sm text-muted-foreground">Indexed Websites</span>
             </div>
             <p className="text-3xl font-bold text-foreground">{activeCompetitors}</p>
-            <p className="text-xs text-muted-foreground mt-1">Sites with live page snapshots</p>
+            <p className="text-xs text-muted-foreground mt-1">Sites with live route snapshots</p>
           </div>
 
           <div className="metric-card">
@@ -74,16 +77,16 @@ const Content = () => {
               <span className="text-sm text-muted-foreground">Avg. Word Depth</span>
             </div>
             <p className="text-3xl font-bold text-foreground">{avgWordCount}</p>
-            <p className="text-xs text-muted-foreground mt-1">Words per crawled page</p>
+            <p className="text-xs text-muted-foreground mt-1">Words per live HTTP 200 page</p>
           </div>
         </div>
 
-        {/* Competitor Cadence List */}
+        {/* Click-to-Expand Website Routes Dropdown List */}
         <div className="glass-card rounded-xl overflow-hidden shadow-sm">
-          <div className="p-5 border-b border-border/60 flex items-center justify-between">
+          <div className="p-5 border-b border-border/60 flex items-center justify-between flex-wrap gap-2">
             <div>
-              <h3 className="font-semibold text-foreground text-sm">Tracked Website Content Inventory</h3>
-              <p className="text-xs text-muted-foreground mt-0.5">Real page counts and word density per website</p>
+              <h3 className="font-semibold text-foreground text-sm">Tracked Websites — Click a Site to View All Pages</h3>
+              <p className="text-xs text-muted-foreground mt-0.5">Select My Company or any Competitor to expand its discovered routes &amp; pages</p>
             </div>
             <Button size="sm" variant="outline" onClick={() => refetch()} className="gap-2 h-8 text-xs">
               <RefreshCw className="w-3.5 h-3.5" /> Refresh
@@ -93,104 +96,144 @@ const Content = () => {
           <div className="divide-y divide-border/60">
             {isLoading ? (
               <div className="flex justify-center p-8 text-muted-foreground text-sm">
-                <RefreshCw className="w-4 h-4 animate-spin mr-2" /> Loading real content inventory...
+                <RefreshCw className="w-4 h-4 animate-spin mr-2" /> Loading real content &amp; routes...
               </div>
             ) : !trackerData || trackerData.length === 0 ? (
               <div className="p-8 text-center text-muted-foreground text-sm">
                 No tracked sites found. Add websites in the Competitors page to start tracking real pages.
               </div>
             ) : (
-              trackerData.map((comp) => (
-                <div key={comp.id} className="p-4 flex items-center justify-between hover:bg-muted/30 transition-colors">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium text-foreground">{comp.name}</span>
-                      <Badge variant="outline" className={getMomentumBadge(comp.momentum)}>
-                        {comp.momentum === 'High' && <Flame className="w-3 h-3 mr-1 inline" />}
-                        {comp.momentum}
-                      </Badge>
-                    </div>
-                    <a
-                      href={comp.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-xs text-muted-foreground hover:text-primary flex items-center gap-1 truncate max-w-md"
+              trackerData.map((comp) => {
+                const isExpanded = !!expandedSiteIds[comp.id];
+                const isSelf = comp.competitor_type === 'self';
+
+                return (
+                  <div key={comp.id} className="transition-colors">
+                    {/* Clickable Company Header Row */}
+                    <button
+                      type="button"
+                      onClick={() => toggleSiteDropdown(comp.id)}
+                      className="w-full p-4 sm:p-5 flex items-center justify-between gap-4 hover:bg-muted/30 transition-colors text-left"
                     >
-                      {comp.url}
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  </div>
-
-                  <div className="flex items-center gap-6">
-                    <div className="text-right">
-                      <p className="text-xs text-muted-foreground">Index Summary</p>
-                      <p className="text-sm font-medium text-foreground">{comp.publishingFrequency}</p>
-                    </div>
-                    <div className="text-right min-w-[70px]">
-                      <p className="text-xs text-muted-foreground">Pages</p>
-                      <p className="text-base font-bold text-primary">{comp.articleCount}</p>
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-
-        {/* Recent Content Feed */}
-        <div className="glass-card rounded-xl overflow-hidden shadow-sm">
-          <div className="p-5 border-b border-border/60 flex items-center justify-between">
-            <h3 className="font-semibold text-foreground text-sm">Crawled Pages & Detected Content</h3>
-          </div>
-          <div className="p-5 space-y-4">
-            {isLoading ? (
-              <div className="flex justify-center p-8 text-muted-foreground text-sm">
-                <RefreshCw className="w-4 h-4 animate-spin mr-2" /> Loading pages...
-              </div>
-            ) : (trackerData || []).every((c) => !c.feed || c.feed.length === 0) ? (
-              <div className="p-8 rounded-xl border border-dashed border-border bg-background/50 flex flex-col items-center justify-center text-muted-foreground text-sm">
-                <Info className="w-6 h-6 mb-2 text-warning" />
-                <p className="font-medium">No pages crawled yet</p>
-                <p className="text-xs mt-1 mb-3">Click &quot;Sync Real Pages&quot; to fetch live titles, descriptions, and word counts.</p>
-                <Button size="sm" onClick={() => syncContent.mutate()} disabled={syncContent.isPending}>
-                  Sync Real Pages Now
-                </Button>
-              </div>
-            ) : (
-              (trackerData || []).map((comp) =>
-                (comp.feed || []).map((post) => (
-                  <div key={post.id} className="p-4 rounded-lg bg-card/60 border border-border/50 flex items-start justify-between gap-4">
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs font-semibold text-primary">{comp.name}</span>
-                        {post.discovered_at && (
-                          <>
-                            <span className="text-xs text-muted-foreground">•</span>
-                            <span className="text-xs text-muted-foreground">{post.discovered_at}</span>
-                          </>
-                        )}
-                        {post.word_count ? (
-                          <>
-                            <span className="text-xs text-muted-foreground">•</span>
-                            <span className="text-xs text-muted-foreground">{post.word_count} words</span>
-                          </>
-                        ) : null}
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Globe className="w-4 h-4 text-primary shrink-0" />
+                          <span className="font-semibold text-foreground">{comp.name}</span>
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              "text-[10px] uppercase font-bold",
+                              isSelf ? "bg-primary/15 text-primary border-primary/30" : "bg-accent/15 text-accent border-accent/30"
+                            )}
+                          >
+                            {isSelf ? 'My Company' : (comp.competitor_type || 'Competitor')}
+                          </Badge>
+                          <Badge variant="outline" className={getMomentumBadge(comp.momentum)}>
+                            {comp.momentum === 'High' && <Flame className="w-3 h-3 mr-1 inline" />}
+                            {comp.momentum}
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-muted-foreground truncate max-w-md pl-6">{comp.url}</p>
                       </div>
-                      <h4 className="text-sm font-medium text-foreground truncate">{post.title}</h4>
-                      {post.snippet && (
-                        <p className="text-xs text-muted-foreground line-clamp-2">{post.snippet}</p>
-                      )}
-                    </div>
-                    {post.url && (
-                      <Button size="icon" variant="ghost" asChild className="shrink-0 h-8 w-8">
-                        <a href={post.url} target="_blank" rel="noreferrer">
-                          <ExternalLink className="w-4 h-4 text-muted-foreground hover:text-foreground" />
-                        </a>
-                      </Button>
+
+                      <div className="flex items-center gap-5 shrink-0">
+                        <div className="text-right hidden sm:block">
+                          <p className="text-xs text-muted-foreground">Index Summary</p>
+                          <p className="text-sm font-medium text-foreground">{comp.publishingFrequency}</p>
+                        </div>
+                        <div className="text-right min-w-[60px]">
+                          <p className="text-xs text-muted-foreground">Routes</p>
+                          <p className="text-base font-bold text-primary">{comp.articleCount}</p>
+                        </div>
+                        <div className="p-1.5 rounded-lg bg-secondary/70 text-foreground">
+                          {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                        </div>
+                      </div>
+                    </button>
+
+                    {/* Expanded Dropdown Panel Listing Every Route & Page for This Company */}
+                    {isExpanded && (
+                      <div className="px-4 sm:px-6 pb-5 pt-2 bg-background/40 border-t border-border/40 space-y-2.5 animate-fade-in">
+                        <div className="flex items-center justify-between text-xs text-muted-foreground pb-1">
+                          <span>All discovered routes &amp; pages for <strong className="text-foreground">{comp.name}</strong> ({comp.feed.length})</span>
+                          <a
+                            href={comp.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-primary hover:underline flex items-center gap-1"
+                          >
+                            Open Site <ExternalLink className="w-3 h-3" />
+                          </a>
+                        </div>
+
+                        {comp.feed.length === 0 ? (
+                          <div className="p-6 rounded-xl border border-dashed border-border bg-card/40 flex flex-col items-center justify-center text-muted-foreground text-xs">
+                            <Info className="w-5 h-5 mb-2 text-warning" />
+                            <p className="font-medium text-foreground">No routes indexed yet for {comp.name}</p>
+                            <p className="mt-1 mb-3">Click &quot;Sync All Routes&quot; to inspect sitemap.xml, rendered links, and router paths.</p>
+                            <Button size="sm" onClick={() => syncContent.mutate()} disabled={syncContent.isPending}>
+                              Sync All Routes Now
+                            </Button>
+                          </div>
+                        ) : (
+                          <div className="space-y-2 max-h-[480px] overflow-y-auto pr-1 scrollbar-thin">
+                            {comp.feed.map((post) => {
+                              const statusCode = post.status_code ?? 200;
+                              const isErrorStatus = statusCode >= 400;
+                              const isHash = post.url.includes('#');
+
+                              return (
+                                <div
+                                  key={post.id}
+                                  className="p-3.5 rounded-xl bg-card/70 border border-border/60 flex items-start justify-between gap-4 hover:border-primary/40 transition-colors"
+                                >
+                                  <div className="space-y-1 min-w-0 flex-1">
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      <span className="text-xs font-mono px-2 py-0.5 rounded bg-secondary text-primary font-semibold">
+                                        {post.path || '/'}
+                                      </span>
+                                      <Badge
+                                        variant="outline"
+                                        className={cn(
+                                          "text-[10px]",
+                                          isHash
+                                            ? "border-purple-500/30 text-purple-400 bg-purple-500/10"
+                                            : isErrorStatus
+                                            ? "border-amber-500/30 text-amber-400 bg-amber-500/10"
+                                            : "border-emerald-500/30 text-emerald-400 bg-emerald-500/10"
+                                        )}
+                                      >
+                                        {isHash ? 'SPA Section' : `HTTP ${statusCode}`}
+                                      </Badge>
+                                      {post.word_count ? (
+                                        <span className="text-[11px] text-muted-foreground">{post.word_count} words</span>
+                                      ) : null}
+                                      {post.discovered_at && (
+                                        <span className="text-[11px] text-muted-foreground">• {post.discovered_at}</span>
+                                      )}
+                                    </div>
+                                    <h4 className="text-sm font-medium text-foreground truncate">{post.title}</h4>
+                                    {post.snippet && (
+                                      <p className="text-xs text-muted-foreground line-clamp-2">{post.snippet}</p>
+                                    )}
+                                  </div>
+                                  {post.url && (
+                                    <Button size="icon" variant="ghost" asChild className="shrink-0 h-8 w-8">
+                                      <a href={post.url} target="_blank" rel="noreferrer" title={post.url}>
+                                        <ExternalLink className="w-4 h-4 text-muted-foreground hover:text-foreground" />
+                                      </a>
+                                    </Button>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
-                ))
-              )
+                );
+              })
             )}
           </div>
         </div>

@@ -6,7 +6,7 @@ import { fetchApi } from '@/lib/api';
 export interface PricePlan {
   id: string;
   name: string;
-  price: number;
+  price: number | null;
   currency: string;
   tier: string;
   billing_period?: string;
@@ -51,7 +51,7 @@ export const usePriceMonitor = () => {
             compMap.get(cId)!.plans.push({
               id: p.id,
               name: p.name,
-              price: Number(p.price) || 0,
+              price: p.price !== null && p.price !== undefined ? Number(p.price) : null,
               currency: p.currency || '',
               tier: p.tier || 'Tier',
               billing_period: p.billing_period,

@@ -71,18 +71,27 @@ async def run_crawl(competitor_id: str, crawl_run_id: str, db_factory) -> None:
                 sitemap_urls = robots.sitemaps or [f"{urlparse(base_url).scheme}://{urlparse(base_url).netloc}/sitemap.xml"]
                 await sitemap.fetch(sitemap_urls, client)
 
-                # Phase 3: Build URL queue
+                # Phase 3: Build URL queue (deduplicate ignoring www vs non-www)
                 urls_to_crawl: list[str] = []
                 visited: set[str] = set()
+                seen_canon: set[str] = set()
+
+                def canon_key(u: str) -> str:
+                    pu = urlparse(u)
+                    return f"{(pu.hostname or '').lower().removeprefix('www.')}{(pu.path or '/').rstrip('/') or '/'}"
 
                 # Start with homepage
                 homepage = normalize_url(base_url)
                 urls_to_crawl.append(homepage)
+                seen_canon.add(canon_key(homepage))
 
                 # Add sitemap URLs
                 for url in sitemap.urls:
-                    if is_same_domain(url, base_url) and url not in urls_to_crawl:
-                        urls_to_crawl.append(url)
+                    if is_same_domain(url, base_url):
+                        ck = canon_key(url)
+                        if ck not in seen_canon:
+                            seen_canon.add(ck)
+                            urls_to_crawl.append(url)
 
                 # Phase 4: Crawl pages (cap at 25 pages per background run for fast turnaround)
                 pages_data = []
@@ -102,16 +111,19 @@ async def run_crawl(competitor_id: str, crawl_run_id: str, db_factory) -> None:
 
                     visited.add(url)
 
-                    # Fetch the page (fast httpx first, then Firecrawl/Playwright fallback)
+                    # Fetch the page (JS-render homepage via Firecrawl if available, httpx for subpages)
                     start_time = time.monotonic()
                     html, content_type, status_code = "", "", 0
-                    resp = await fetcher.fetch(url, client)
-                    if resp is not None and resp.status_code < 500 and len(resp.text or "") > 400:
-                        html = resp.text
-                        content_type = resp.headers.get("content-type", "text/html")
-                        status_code = resp.status_code
-                    else:
+                    if url == homepage:
                         html, content_type, status_code = await fetcher.fetch_with_firecrawl(url)
+                    if not html:
+                        resp = await fetcher.fetch(url, client)
+                        if resp is not None:
+                            html = resp.text or ""
+                            content_type = resp.headers.get("content-type", "text/html")
+                            status_code = resp.status_code
+                        else:
+                            html, content_type, status_code = await fetcher.fetch_with_firecrawl(url)
                     elapsed_ms = int((time.monotonic() - start_time) * 1000)
 
                     if not html:
@@ -129,11 +141,14 @@ async def run_crawl(competitor_id: str, crawl_run_id: str, db_factory) -> None:
                     content_data = extract_content_data(soup, html=html)
                     product_data = extract_product_data(soup, html)
 
-                    # Discover internal links
+                    # Discover internal links (deduplicating www vs non-www)
                     for link in seo_data.get("internal_links", []):
                         resolved = resolve_url(link, url)
-                        if resolved and is_same_domain(resolved, base_url) and resolved not in visited and resolved not in urls_to_crawl:
-                            urls_to_crawl.append(resolved)
+                        if resolved and is_same_domain(resolved, base_url):
+                            ck = canon_key(resolved)
+                            if ck not in seen_canon:
+                                seen_canon.add(ck)
+                                urls_to_crawl.append(resolved)
 
                     # Content hash for change detection
                     main_text = content_data.get("main_text", "")
@@ -362,7 +377,7 @@ async def run_crawl(competitor_id: str, crawl_run_id: str, db_factory) -> None:
                 except (ValueError, TypeError):
                     val = None
 
-                if val and val > 0:
+                if val is not None and val >= 0:
                     all_prices.append(val)
                 price_details_list.append(price_info)
 
@@ -377,7 +392,7 @@ async def run_crawl(competitor_id: str, crawl_run_id: str, db_factory) -> None:
                     limits=json.dumps(price_info.get("limits", [])),
                     target_customer=price_info.get("target_customer"),
                     cta=price_info.get("cta"),
-                    pricing_type=price_info.get("pricing_type", "public" if val else "contact_sales"),
+                    pricing_type=price_info.get("pricing_type", "public" if val is not None else "contact_sales"),
                     source_url=pricing_source_url
                 ))
 

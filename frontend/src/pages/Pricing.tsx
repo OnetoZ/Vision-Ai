@@ -23,9 +23,9 @@ const Pricing = () => {
   const allPlans = monitorData.flatMap((c) =>
     c.plans.map((p) => ({ ...p, competitorName: c.name }))
   );
-  const pricedPlans = allPlans.filter((p) => p.price > 0);
+  const pricedPlans = allPlans.filter((p) => p.price !== null && p.price > 0);
   const entryAvg = pricedPlans.length
-    ? Math.round(pricedPlans.reduce((sum, p) => sum + p.price, 0) / pricedPlans.length)
+    ? Math.round(pricedPlans.reduce((sum, p) => sum + (p.price || 0), 0) / pricedPlans.length)
     : 0;
   const primaryCurrency = pricedPlans[0]?.currency || '';
 
@@ -47,7 +47,7 @@ const Pricing = () => {
   };
 
   const chartData = monitorData
-    .filter((item) => item.plans.some((p) => p.price > 0))
+    .filter((item) => item.plans.some((p) => p.price !== null && p.price > 0))
     .map((item) => ({
       name: item.name,
       entry: item.plans[0]?.price || 0,
@@ -139,11 +139,25 @@ const Pricing = () => {
                           )}
                         </td>
                         <td className="px-5 py-4">
-                          <span className="text-sm text-foreground font-medium">{plan.name}</span>
+                          <div className="text-sm text-foreground font-medium">{plan.name}</div>
+                          {plan.source_url && (
+                            <a
+                              href={plan.source_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-[10px] text-primary/80 hover:underline block truncate max-w-[220px]"
+                            >
+                              {plan.source_url}
+                            </a>
+                          )}
                         </td>
                         <td className="px-5 py-4 text-center">
                           <span className="text-sm font-bold text-foreground">
-                            {plan.price > 0 ? `${plan.currency}${plan.price.toLocaleString()}` : 'Custom / Contact Sales'}
+                            {plan.price !== null
+                              ? plan.price === 0
+                                ? `Free (${plan.currency || '$'}0)`
+                                : `${plan.currency}${plan.price.toLocaleString()}${plan.billing_period ? ` / ${plan.billing_period}` : ''}`
+                              : 'Custom / Contact Sales'}
                           </span>
                         </td>
                         <td className="px-5 py-4 text-center">
@@ -224,7 +238,7 @@ const Pricing = () => {
                 <div className="p-3 rounded-lg border border-border bg-secondary/20">
                   <p className="text-[10px] text-muted-foreground uppercase font-bold mb-1">Contact Sales Tiers</p>
                   <p className="text-xl font-bold text-warning">
-                    {allPlans.filter((p) => p.price <= 0).length}
+                    {allPlans.filter((p) => p.price === null).length}
                   </p>
                 </div>
               </div>
