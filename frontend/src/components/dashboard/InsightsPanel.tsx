@@ -43,8 +43,8 @@ const InsightsPanel = () => {
           <div className="text-center py-6">
             <Lightbulb className="w-8 h-8 text-muted-foreground mx-auto mb-2 opacity-50" />
             <p className="text-xs text-muted-foreground mb-3">No insights generated yet.</p>
-            <Button size="sm" onClick={() => generateInsights.mutate()} disabled={generateInsights.isPending}>
-              Generate Insights
+            <Button size="sm" onClick={() => generateInsights.mutate({})} disabled={generateInsights.isPending}>
+              {generateInsights.isPending ? 'Generating...' : 'Generate Insights'}
             </Button>
           </div>
         ) : (

@@ -1,13 +1,14 @@
 import React from 'react';
-import { FileText, ExternalLink, TrendingUp, BarChart3, Info, RefreshCw, Flame, Globe } from 'lucide-react';
+import { FileText, ExternalLink, TrendingUp, BarChart3, Info, RefreshCw, Flame } from 'lucide-react';
 import AppLayout from '@/components/layout/AppLayout';
 import Header from '@/components/layout/Header';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
 import { useContentTracker } from '@/hooks/useContentTracker';
 
 const Content = () => {
-  const { data: trackerData, isLoading, refetch } = useContentTracker();
+  const { data: trackerData, isLoading, refetch, syncContent } = useContentTracker();
 
   const getMomentumBadge = (momentum: string) => {
     switch (momentum) {
@@ -18,47 +19,62 @@ const Content = () => {
       case 'Low':
         return 'text-muted-foreground bg-secondary border-border';
       default:
-        return 'bg-secondary';
+        return 'text-muted-foreground bg-secondary border-border';
     }
   };
 
   const totalArticles = (trackerData || []).reduce((acc, curr) => acc + (curr.articleCount || 0), 0);
-  const activeCompetitors = (trackerData || []).filter(c => (c.articleCount || 0) > 0).length;
+  const activeCompetitors = (trackerData || []).filter((c) => (c.articleCount || 0) > 0).length;
+  const sitesWithWords = (trackerData || []).filter((c) => (c.avgWordCount || 0) > 0);
+  const avgWordCount = sitesWithWords.length
+    ? Math.round(sitesWithWords.reduce((acc, c) => acc + (c.avgWordCount || 0), 0) / sitesWithWords.length)
+    : 0;
 
   return (
     <AppLayout>
       <Header
         title="Content Tracker"
-        subtitle="Monitor competitor publishing frequency and strategic content shifts"
-      />
+        subtitle="Real crawled pages, word counts, and indexed content across tracked sites"
+      >
+        <Button
+          size="sm"
+          onClick={() => syncContent.mutate()}
+          disabled={syncContent.isPending}
+          className="bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 h-8 text-xs"
+        >
+          <RefreshCw className={cn("w-3.5 h-3.5", syncContent.isPending && "animate-spin")} />
+          {syncContent.isPending ? 'Syncing Pages...' : 'Sync Real Pages'}
+        </Button>
+      </Header>
+
       <div className="p-6 space-y-6">
         {/* Top Metric Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="metric-card">
             <div className="flex items-center gap-2 text-primary mb-3">
               <FileText className="w-4 h-4" />
-              <span className="text-sm text-muted-foreground">Detected Pages & Posts</span>
+              <span className="text-sm text-muted-foreground">Indexed Real Pages</span>
             </div>
             <p className="text-3xl font-bold text-foreground">{totalArticles}</p>
-            <p className="text-xs text-muted-foreground mt-1">Across all tracked sites</p>
+            <p className="text-xs text-muted-foreground mt-1">Crawled across tracked domains</p>
           </div>
 
           <div className="metric-card">
             <div className="flex items-center gap-2 text-emerald-500 mb-3">
               <TrendingUp className="w-4 h-4" />
-              <span className="text-sm text-muted-foreground">Active Publishing Sites</span>
+              <span className="text-sm text-muted-foreground">Indexed Websites</span>
             </div>
             <p className="text-3xl font-bold text-foreground">{activeCompetitors}</p>
-            <p className="text-xs text-muted-foreground mt-1">Sites publishing content</p>
+            <p className="text-xs text-muted-foreground mt-1">Sites with live page snapshots</p>
           </div>
 
           <div className="metric-card">
             <div className="flex items-center gap-2 text-accent mb-3">
               <BarChart3 className="w-4 h-4" />
-              <span className="text-sm text-muted-foreground">Avg. Weekly Cadence</span>
+              <span className="text-sm text-muted-foreground">Avg. Word Depth</span>
             </div>
-            <p className="text-3xl font-bold text-foreground">3.2</p>
-            <p className="text-xs text-muted-foreground mt-1">New pages / competitor / wk</p>
+            <p className="text-3xl font-bold text-foreground">{avgWordCount}</p>
+            <p className="text-xs text-muted-foreground mt-1">Words per crawled page</p>
           </div>
         </div>
 
@@ -66,8 +82,8 @@ const Content = () => {
         <div className="glass-card rounded-xl overflow-hidden shadow-sm">
           <div className="p-5 border-b border-border/60 flex items-center justify-between">
             <div>
-              <h3 className="font-semibold text-foreground text-sm">Competitor Content Publishing Cadence</h3>
-              <p className="text-xs text-muted-foreground mt-0.5">Velocity and volume of competitor website updates</p>
+              <h3 className="font-semibold text-foreground text-sm">Tracked Website Content Inventory</h3>
+              <p className="text-xs text-muted-foreground mt-0.5">Real page counts and word density per website</p>
             </div>
             <Button size="sm" variant="outline" onClick={() => refetch()} className="gap-2 h-8 text-xs">
               <RefreshCw className="w-3.5 h-3.5" /> Refresh
@@ -77,11 +93,11 @@ const Content = () => {
           <div className="divide-y divide-border/60">
             {isLoading ? (
               <div className="flex justify-center p-8 text-muted-foreground text-sm">
-                <RefreshCw className="w-4 h-4 animate-spin mr-2" /> Loading content cadence...
+                <RefreshCw className="w-4 h-4 animate-spin mr-2" /> Loading real content inventory...
               </div>
             ) : !trackerData || trackerData.length === 0 ? (
               <div className="p-8 text-center text-muted-foreground text-sm">
-                No tracked competitors found. Add competitors in the Competitors page to start tracking content.
+                No tracked sites found. Add websites in the Competitors page to start tracking real pages.
               </div>
             ) : (
               trackerData.map((comp) => (
@@ -89,9 +105,9 @@ const Content = () => {
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
                       <span className="font-medium text-foreground">{comp.name}</span>
-                      <Badge variant="outline" className={getMomentumBadge(comp.momentum || 'Low')}>
+                      <Badge variant="outline" className={getMomentumBadge(comp.momentum)}>
                         {comp.momentum === 'High' && <Flame className="w-3 h-3 mr-1 inline" />}
-                        {comp.momentum || 'Normal'} Momentum
+                        {comp.momentum}
                       </Badge>
                     </div>
                     <a
@@ -107,12 +123,12 @@ const Content = () => {
 
                   <div className="flex items-center gap-6">
                     <div className="text-right">
-                      <p className="text-xs text-muted-foreground">Cadence</p>
-                      <p className="text-sm font-medium text-foreground">{comp.publishingFrequency || '1-2 posts / week'}</p>
+                      <p className="text-xs text-muted-foreground">Index Summary</p>
+                      <p className="text-sm font-medium text-foreground">{comp.publishingFrequency}</p>
                     </div>
                     <div className="text-right min-w-[70px]">
-                      <p className="text-xs text-muted-foreground">Articles & Pages</p>
-                      <p className="text-base font-bold text-primary">{comp.articleCount || 0}</p>
+                      <p className="text-xs text-muted-foreground">Pages</p>
+                      <p className="text-base font-bold text-primary">{comp.articleCount}</p>
                     </div>
                   </div>
                 </div>
@@ -124,32 +140,43 @@ const Content = () => {
         {/* Recent Content Feed */}
         <div className="glass-card rounded-xl overflow-hidden shadow-sm">
           <div className="p-5 border-b border-border/60 flex items-center justify-between">
-            <h3 className="font-semibold text-foreground text-sm">Recent Detected Articles & Changes</h3>
+            <h3 className="font-semibold text-foreground text-sm">Crawled Pages & Detected Content</h3>
           </div>
           <div className="p-5 space-y-4">
             {isLoading ? (
               <div className="flex justify-center p-8 text-muted-foreground text-sm">
-                <RefreshCw className="w-4 h-4 animate-spin mr-2" /> Loading feed...
+                <RefreshCw className="w-4 h-4 animate-spin mr-2" /> Loading pages...
               </div>
-            ) : (trackerData || []).every(c => !c.feed || c.feed.length === 0) ? (
+            ) : (trackerData || []).every((c) => !c.feed || c.feed.length === 0) ? (
               <div className="p-8 rounded-xl border border-dashed border-border bg-background/50 flex flex-col items-center justify-center text-muted-foreground text-sm">
                 <Info className="w-6 h-6 mb-2 text-warning" />
-                <p className="font-medium">No recent articles or pages detected</p>
-                <p className="text-xs mt-1">Crawl competitors or run a content sync to populate changes.</p>
+                <p className="font-medium">No pages crawled yet</p>
+                <p className="text-xs mt-1 mb-3">Click &quot;Sync Real Pages&quot; to fetch live titles, descriptions, and word counts.</p>
+                <Button size="sm" onClick={() => syncContent.mutate()} disabled={syncContent.isPending}>
+                  Sync Real Pages Now
+                </Button>
               </div>
             ) : (
-              (trackerData || []).map((comp) => (
-                (comp.feed || []).map((post, idx) => (
-                  <div key={`${comp.id}-${idx}`} className="p-4 rounded-lg bg-card/60 border border-border/50 flex items-start justify-between gap-4">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
+              (trackerData || []).map((comp) =>
+                (comp.feed || []).map((post) => (
+                  <div key={post.id} className="p-4 rounded-lg bg-card/60 border border-border/50 flex items-start justify-between gap-4">
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-xs font-semibold text-primary">{comp.name}</span>
-                        <span className="text-xs text-muted-foreground">•</span>
-                        <span className="text-xs text-muted-foreground">{post.discovered_at || post.date || 'Recently detected'}</span>
+                        {post.discovered_at && (
+                          <>
+                            <span className="text-xs text-muted-foreground">•</span>
+                            <span className="text-xs text-muted-foreground">{post.discovered_at}</span>
+                          </>
+                        )}
+                        {post.word_count ? (
+                          <>
+                            <span className="text-xs text-muted-foreground">•</span>
+                            <span className="text-xs text-muted-foreground">{post.word_count} words</span>
+                          </>
+                        ) : null}
                       </div>
-                      <h4 className="text-sm font-medium text-foreground hover:text-primary transition-colors">
-                        {post.title || post.url || 'Updated Page'}
-                      </h4>
+                      <h4 className="text-sm font-medium text-foreground truncate">{post.title}</h4>
                       {post.snippet && (
                         <p className="text-xs text-muted-foreground line-clamp-2">{post.snippet}</p>
                       )}
@@ -163,7 +190,7 @@ const Content = () => {
                     )}
                   </div>
                 ))
-              ))
+              )
             )}
           </div>
         </div>

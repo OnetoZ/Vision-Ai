@@ -6,11 +6,29 @@ import { fetchApi } from '@/lib/api';
 export interface Report {
   id: string;
   name: string;
-  report_type: 'weekly' | 'monthly' | 'custom';
+  report_type: string;
   description: string;
   last_generated: string | null;
   schedule: string | null;
-  format: 'pdf' | 'csv' | 'json';
+  format: string;
+  created_at: string;
+}
+
+export interface ReportHistoryItem {
+  id: string;
+  url: string;
+  domain: string;
+  device: string;
+  title?: string;
+  status_code?: number;
+  ttfb_ms?: number;
+  scores: {
+    performance: number;
+    accessibility: number;
+    best_practices: number;
+    seo: number;
+    agentic_browsing: number;
+  };
   created_at: string;
 }
 
@@ -32,7 +50,9 @@ export interface VisionRegion {
 export type LighthouseRegion = VisionRegion;
 
 export interface VisionAuditReport {
+  id?: string;
   url: string;
+  domain?: string;
   device: string;
   state: string;
   version: string;
@@ -40,6 +60,7 @@ export interface VisionAuditReport {
   is_live_audit?: boolean;
   ttfb_ms?: number;
   status_code?: number;
+  cdn_provider?: string;
   title?: string;
   meta_description?: string;
   emulated_device: string;
@@ -105,6 +126,7 @@ export type LighthouseAuditReport = VisionAuditReport;
 
 export const useVisionReport = (url?: string, device: string = 'mobile', timestamp?: number) => {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
 
   return useQuery({
     queryKey: ['vision-report', url, device, timestamp, user?.id],
@@ -115,14 +137,36 @@ export const useVisionReport = (url?: string, device: string = 'mobile', timesta
       if (timestamp) params.append('_t', String(timestamp));
 
       const endpoint = `/reports/vision?${params.toString()}`;
-      return await fetchApi(endpoint);
+      const result = await fetchApi(endpoint);
+      queryClient.invalidateQueries({ queryKey: ['report-history'] });
+      queryClient.invalidateQueries({ queryKey: ['seo-history'] });
+      return result;
     },
-    enabled: !!user,
-    staleTime: 0, // Always allow fresh audit runs when requested
+    enabled: !!user && !!url,
+    staleTime: 0,
+    retry: false,
   });
 };
 
 export const useLighthouseReport = useVisionReport;
+
+export const useReportHistory = () => {
+  const { user } = useAuth();
+
+  return useQuery({
+    queryKey: ['report-history', user?.id],
+    queryFn: async (): Promise<ReportHistoryItem[]> => {
+      if (!user) return [];
+      try {
+        const res = await fetchApi('/reports/history');
+        return Array.isArray(res) ? res : [];
+      } catch {
+        return [];
+      }
+    },
+    enabled: !!user,
+  });
+};
 
 export const useReports = () => {
   const { user } = useAuth();
@@ -135,7 +179,7 @@ export const useReports = () => {
       try {
         const response = await fetchApi('/reports');
         return response as Report[];
-      } catch (err) {
+      } catch {
         return [];
       }
     },
@@ -143,25 +187,24 @@ export const useReports = () => {
   });
 
   const generateReport = useMutation({
-    mutationFn: async (data: Partial<Report>) => {
-      return fetchApi('/reports', {
+    mutationFn: async (data: { url: string; device?: string }) => {
+      return fetchApi('/reports/vision', {
         method: 'POST',
-        body: JSON.stringify(data)
+        body: JSON.stringify(data),
       });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['reports'] });
-      toast.success('Report generated successfully!');
+      queryClient.invalidateQueries({ queryKey: ['report-history'] });
+      toast.success('Live Vision Report generated!');
     },
     onError: (error: unknown) => {
       toast.error((error as Error).message || 'Failed to generate report');
     },
   });
 
-  const reports = reportsQuery.data || [];
-
   return {
-    reports,
+    reports: reportsQuery.data || [],
     isLoading: reportsQuery.isLoading,
     generateReport,
     refetch: reportsQuery.refetch,

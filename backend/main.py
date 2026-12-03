@@ -45,4 +45,11 @@ app.include_router(reports.router, prefix="/api")
 
 @app.get("/api/health")
 async def health_check():
-    return {"status": "ok"}
+    return {
+        "status": "ok",
+        "integrations": {
+            "gemini_configured": bool(settings.GOOGLE_API_KEY),
+            "firecrawl_configured": bool(settings.FIRECRAWL_API_KEY),
+            "pagespeed_configured": bool(settings.PAGESPEED_API_KEY),
+        },
+    }

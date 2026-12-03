@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Globe,
   Gauge,
@@ -22,6 +23,7 @@ import {
   ArrowRight,
   Database,
   Share2,
+  Loader2,
 } from 'lucide-react';
 import AppLayout from '@/components/layout/AppLayout';
 import Header from '@/components/layout/Header';
@@ -31,10 +33,13 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { useVisionReport, VisionRegion } from '@/hooks/useReports';
 import { useCompetitors } from '@/hooks/useCompetitors';
+import { useInsights } from '@/hooks/useInsights';
 import { toast } from 'sonner';
 
 const Reports = () => {
+  const navigate = useNavigate();
   const { competitors } = useCompetitors();
+  const { generateInsights } = useInsights();
   const defaultUrl = competitors?.[0]?.url || 'https://www.onetoztechnologies.com/';
 
   const [inputUrl, setInputUrl] = useState(defaultUrl);
@@ -53,7 +58,20 @@ const Reports = () => {
     }
   }, [competitors]);
 
-  const { data: audit, isLoading, isFetching } = useVisionReport(activeUrl, device, auditTimestamp);
+  const { data: audit, isLoading, isFetching, isError, error } = useVisionReport(activeUrl, device, auditTimestamp);
+
+  const handleAnalyzeWithAI = async () => {
+    if (!audit) return;
+    try {
+      await generateInsights.mutateAsync({
+        reportId: audit.id,
+        url: audit.url,
+      });
+      navigate('/insights');
+    } catch {
+      // Toast already handled by hook
+    }
+  };
 
   const handleRunAudit = (overrideUrl?: string, overrideDevice?: 'mobile' | 'desktop') => {
     const rawUrl = overrideUrl !== undefined ? overrideUrl : inputUrl;
@@ -116,15 +134,34 @@ const Reports = () => {
         title="Global Vision Audits & Web Vitals"
         subtitle="Worldwide multi-region performance, Accessibility, Best Practices, SEO & AI Agent readiness"
       >
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button
+            size="sm"
+            onClick={handleAnalyzeWithAI}
+            disabled={!audit || isLoading || isFetching || generateInsights.isPending}
+            className="bg-gradient-to-r from-primary to-accent hover:opacity-90 text-primary-foreground gap-1.5 h-8 text-xs font-semibold shadow-sm"
+          >
+            {generateInsights.isPending ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                Analyzing Report...
+              </>
+            ) : (
+              <>
+                <Sparkles className="w-3.5 h-3.5" />
+                Analyze & Generate AI Insights
+              </>
+            )}
+          </Button>
           <Button variant="outline" size="sm" onClick={handleExportJson} disabled={!audit} className="gap-1.5 h-8 text-xs">
             <Download className="w-3.5 h-3.5" /> Export JSON
           </Button>
           <Button
             size="sm"
+            variant="outline"
             onClick={() => handleRunAudit()}
             disabled={isLoading || isFetching}
-            className="bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 h-8 text-xs font-semibold"
+            className="gap-1.5 h-8 text-xs font-semibold"
           >
             <RefreshCw className={cn("w-3.5 h-3.5", (isLoading || isFetching) && "animate-spin")} />
             Re-run Audit
@@ -133,6 +170,15 @@ const Reports = () => {
       </Header>
 
       <div className="p-6 space-y-6">
+        {isError && (
+          <div className="p-4 rounded-xl border border-destructive/40 bg-destructive/10 text-destructive flex items-center gap-3 text-sm">
+            <AlertTriangle className="w-5 h-5 shrink-0" />
+            <div>
+              <p className="font-semibold">Live HTTP Audit Failed</p>
+              <p className="text-xs opacity-90">{(error as Error)?.message || 'Unable to reach target domain.'}</p>
+            </div>
+          </div>
+        )}
         {/* URL Input & Audit Control Bar with Run Button right next to the link */}
         <div className="glass-card rounded-2xl p-4 sm:p-5 shadow-lg border border-border/60">
           <form

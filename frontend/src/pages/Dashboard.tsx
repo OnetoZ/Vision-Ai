@@ -21,11 +21,11 @@ const Dashboard = () => {
 
   const myCompany = competitors.find(c => c.competitor_type === 'self') || competitors[0];
   const mySEO = advisorData?.find(c => c.id === myCompany?.id) || advisorData?.[0];
-  const overallScore = mySEO?.scores?.overall ?? (advisorData && advisorData.length > 0 ? advisorData[0].scores.overall : 78);
-  const contentScore = mySEO?.scores?.content ?? (advisorData && advisorData.length > 0 ? advisorData[0].scores.content : 72);
-  const technicalScore = mySEO?.scores?.technical ?? (advisorData && advisorData.length > 0 ? advisorData[0].scores.technical : 84);
+  const overallScore = mySEO?.scores?.overall ?? 0;
+  const contentScore = mySEO?.scores?.content ?? 0;
+  const technicalScore = mySEO?.scores?.technical ?? 0;
   const rawGaps: SEOGap[] = Array.isArray(seoGaps) ? seoGaps : ((seoGaps as any)?.gaps || []);
-  const highPriorityGaps = rawGaps.filter((g: SEOGap) => g?.severity === 'high').length;
+  const highPriorityGaps = rawGaps.filter((g: SEOGap) => g?.severity === 'high' || g?.severity === 'critical').length;
 
   const handleRefresh = async () => {
     await Promise.all([

@@ -40,5 +40,26 @@ async def get_db():
 
 
 async def init_db():
+    from sqlalchemy import text
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        # Ensure new columns exist on ai_insights for existing SQLite databases
+        try:
+            res = await conn.execute(text("PRAGMA table_info(ai_insights)"))
+            existing_cols = {row[1] for row in res.fetchall()}
+            migrations = {
+                "report_id": "VARCHAR",
+                "target_url": "VARCHAR",
+                "category": "VARCHAR DEFAULT 'SEO'",
+                "what_to_do": "TEXT",
+                "how_to_do": "TEXT",
+                "ai_prompt": "TEXT",
+                "seo_keywords": "TEXT",
+                "expected_impact": "VARCHAR",
+                "is_actioned": "BOOLEAN DEFAULT 0",
+            }
+            for col_name, col_type in migrations.items():
+                if col_name not in existing_cols:
+                    await conn.execute(text(f"ALTER TABLE ai_insights ADD COLUMN {col_name} {col_type}"))
+        except Exception:
+            pass

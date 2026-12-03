@@ -84,9 +84,9 @@ async def run_crawl(competitor_id: str, crawl_run_id: str, db_factory) -> None:
                     if is_same_domain(url, base_url) and url not in urls_to_crawl:
                         urls_to_crawl.append(url)
 
-                # Phase 4: Crawl pages
+                # Phase 4: Crawl pages (cap at 25 pages per background run for fast turnaround)
                 pages_data = []
-                max_pages = settings.CRAWL_MAX_PAGES
+                max_pages = min(settings.CRAWL_MAX_PAGES, 25)
                 crawl_index = 0
 
                 while crawl_index < len(urls_to_crawl) and len(visited) < max_pages:
@@ -102,9 +102,16 @@ async def run_crawl(competitor_id: str, crawl_run_id: str, db_factory) -> None:
 
                     visited.add(url)
 
-                    # Fetch the page
+                    # Fetch the page (fast httpx first, then Firecrawl/Playwright fallback)
                     start_time = time.monotonic()
-                    html, content_type, status_code = await fetcher.fetch_with_firecrawl(url)
+                    html, content_type, status_code = "", "", 0
+                    resp = await fetcher.fetch(url, client)
+                    if resp is not None and resp.status_code < 500 and len(resp.text or "") > 400:
+                        html = resp.text
+                        content_type = resp.headers.get("content-type", "text/html")
+                        status_code = resp.status_code
+                    else:
+                        html, content_type, status_code = await fetcher.fetch_with_firecrawl(url)
                     elapsed_ms = int((time.monotonic() - start_time) * 1000)
 
                     if not html:
@@ -121,7 +128,6 @@ async def run_crawl(competitor_id: str, crawl_run_id: str, db_factory) -> None:
                     schema_data = extract_schema_data(soup)
                     content_data = extract_content_data(soup, html=html)
                     product_data = extract_product_data(soup, html)
-                    pricing_data_page = extract_pricing_data(html)
 
                     # Discover internal links
                     for link in seo_data.get("internal_links", []):
@@ -199,7 +205,6 @@ async def run_crawl(competitor_id: str, crawl_run_id: str, db_factory) -> None:
                         "schema": schema_data,
                         "content": content_data,
                         "products": product_data,
-                        "pricing": pricing_data_page,
                         "status_code": status_code,
                     })
 
@@ -216,11 +221,20 @@ async def run_crawl(competitor_id: str, crawl_run_id: str, db_factory) -> None:
             for p in pages_data:
                 full_html += f"Page URL: {p['url']}\n{p.get('content', {}).get('main_text', '')}\n\n"
 
-            # 1. Core Company Intelligence
+            # 1. Core Company Intelligence (replace existing profile on rescan)
+            from sqlalchemy import select, delete
+            from models.company_profile import CompanyProfile
+            from models.product import Product
+            from models.service import Service
+            from models.solution import Solution
+            from models.pricing import PricingPlan
             from extractors.intelligence_extractor import extract_company_intelligence
+            from extractors.pricing_extractor import extract_pricing_data
+
             intel = extract_company_intelligence(full_html, homepage)
 
             if intel:
+                await db.execute(delete(CompanyProfile).where(CompanyProfile.competitor_id == competitor_id))
                 profile = CompanyProfile(
                     competitor_id=competitor_id,
                     crawl_run_id=crawl_run_id,
@@ -243,7 +257,8 @@ async def run_crawl(competitor_id: str, crawl_run_id: str, db_factory) -> None:
                 )
                 db.add(profile)
 
-                from models.product import Product
+                if intel.get("products"):
+                    await db.execute(delete(Product).where(Product.competitor_id == competitor_id))
                 for prod in intel.get("products", []):
                     db.add(Product(
                         competitor_id=competitor_id,
@@ -251,12 +266,15 @@ async def run_crawl(competitor_id: str, crawl_run_id: str, db_factory) -> None:
                         name=prod.get("name", "Unknown"),
                         category=prod.get("category"),
                         description=prod.get("description"),
+                        price=str(prod.get("price")) if prod.get("price") is not None else None,
+                        currency=prod.get("currency"),
                         features=json.dumps(prod.get("features", [])),
                         benefits=json.dumps(prod.get("benefits", [])),
                         source_url=homepage
                     ))
 
-                from models.service import Service
+                if intel.get("services"):
+                    await db.execute(delete(Service).where(Service.competitor_id == competitor_id))
                 for srv in intel.get("services", []):
                     db.add(Service(
                         competitor_id=competitor_id,
@@ -268,7 +286,8 @@ async def run_crawl(competitor_id: str, crawl_run_id: str, db_factory) -> None:
                         source_url=homepage
                     ))
 
-                from models.solution import Solution
+                if intel.get("solutions"):
+                    await db.execute(delete(Solution).where(Solution.competitor_id == competitor_id))
                 for sol in intel.get("solutions", []):
                     db.add(Solution(
                         competitor_id=competitor_id,
@@ -317,35 +336,50 @@ async def run_crawl(competitor_id: str, crawl_run_id: str, db_factory) -> None:
             )
             db.add(score)
 
-            # 3. Store aggregated pricing snapshot AND granular plans
-            from models.pricing import PricingPlan
+            # 3. Store aggregated pricing snapshot AND granular plans (single Gemini pass on pricing pages)
+            pricing_pages = [p for p in pages_data if any(k in p["url"].lower() for k in ("pricing", "plan", "package", "cost"))]
+            if not pricing_pages and pages_data:
+                pricing_pages = pages_data[:2]
+            pricing_text = "\n\n".join(
+                f"URL: {p['url']}\n{p.get('content', {}).get('main_text', '')}"
+                for p in pricing_pages[:4]
+            )
+            extracted_plans = extract_pricing_data(pricing_text)
+            pricing_source_url = pricing_pages[0]["url"] if pricing_pages else homepage
+
             all_prices = []
             price_details_list = []
-            
-            for p in pages_data:
-                for price_info in p.get("pricing", []):
-                    try:
-                        val = float(price_info.get("price") or price_info.get("amount") or 0)
-                        if val > 0:
-                            all_prices.append(val)
-                            price_details_list.append(price_info)
-                            
-                            db.add(PricingPlan(
-                                competitor_id=competitor_id,
-                                crawl_run_id=crawl_run_id,
-                                plan_name=price_info.get("plan_name", "Unknown Plan"),
-                                price=val,
-                                currency=price_info.get("currency", "₹"),
-                                billing_period=price_info.get("billing_period"),
-                                features=json.dumps(price_info.get("features", [])),
-                                limits=json.dumps(price_info.get("limits", [])),
-                                target_customer=price_info.get("target_customer"),
-                                cta=price_info.get("cta"),
-                                pricing_type=price_info.get("pricing_type", "public"),
-                                source_url=p["url"]
-                            ))
-                    except (ValueError, KeyError, TypeError):
-                        pass
+
+            if extracted_plans:
+                await db.execute(delete(PricingPlan).where(PricingPlan.competitor_id == competitor_id))
+
+            for price_info in extracted_plans:
+                raw_val = price_info.get("price") or price_info.get("amount")
+                val = None
+                try:
+                    if raw_val is not None:
+                        val = float(raw_val)
+                except (ValueError, TypeError):
+                    val = None
+
+                if val and val > 0:
+                    all_prices.append(val)
+                price_details_list.append(price_info)
+
+                db.add(PricingPlan(
+                    competitor_id=competitor_id,
+                    crawl_run_id=crawl_run_id,
+                    plan_name=price_info.get("plan_name", "Plan"),
+                    price=val,
+                    currency=price_info.get("currency", ""),
+                    billing_period=price_info.get("billing_period"),
+                    features=json.dumps(price_info.get("features", [])),
+                    limits=json.dumps(price_info.get("limits", [])),
+                    target_customer=price_info.get("target_customer"),
+                    cta=price_info.get("cta"),
+                    pricing_type=price_info.get("pricing_type", "public" if val else "contact_sales"),
+                    source_url=pricing_source_url
+                ))
 
             if all_prices:
                 pricing_snap = PricingSnapshot(

@@ -22,7 +22,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 def get_db_factory():
-    return async_session
+    return async_session()
 
 
 async def ensure_self_competitor(user: User, db: AsyncSession, background_tasks: BackgroundTasks):

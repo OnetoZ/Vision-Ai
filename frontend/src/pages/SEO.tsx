@@ -5,14 +5,18 @@ import Header from '@/components/layout/Header';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Progress } from '@/components/ui/progress';
-import { useSEOAdvisor, SEOAdvisorData } from '@/hooks/useSEOAdvisor';
+import { useSEOAdvisor } from '@/hooks/useSEOAdvisor';
+import { useCompetitors } from '@/hooks/useCompetitors';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis } from 'recharts';
 
 const SEO = () => {
-  const { data: advisorData, isLoading } = useSEOAdvisor();
+  const { data: advisorData, isLoading, refetch } = useSEOAdvisor();
+  const { rescanCompetitor } = useCompetitors();
   const [expandedId, setExpandedId] = useState<string | null>(null);
+
+  const totalCriticalIssues = (advisorData || []).reduce((acc, c) => acc + (c.critical_issues || 0), 0);
 
   const getScoreColor = (score: number) => {
     if (score >= 80) return 'text-success';
@@ -279,8 +283,12 @@ const SEO = () => {
                                   </div>
                                 ))}
                                 <div className="pt-4 bg-primary/5 rounded-lg p-3 border border-primary/10">
-                                  <p className="text-[10px] font-bold text-primary uppercase mb-1">Gap Finder Suggestion</p>
-                                  <p className="text-xs text-muted-foreground italic">"Increase service page depth by 500 words to match competitor average."</p>
+                                  <p className="text-[10px] font-bold text-primary uppercase mb-1">Top Real Finding</p>
+                                  <p className="text-xs text-muted-foreground">
+                                    {item.suggestions && item.suggestions.length > 0
+                                      ? item.suggestions[0]
+                                      : 'No SEO crawl findings recorded yet. Trigger a site rescan to audit all pages.'}
+                                  </p>
                                 </div>
                               </div>
                             </div>
@@ -309,9 +317,9 @@ const SEO = () => {
           <div className="metric-card">
             <div className="flex items-center gap-2 text-muted-foreground mb-3">
               <Target className="w-4 h-4" />
-              <span className="text-sm">Critical Issues</span>
+              <span className="text-sm">Critical &amp; High Issues</span>
             </div>
-            <p className="text-3xl font-bold text-destructive">12</p>
+            <p className="text-3xl font-bold text-destructive">{totalCriticalIssues}</p>
           </div>
           <div className="metric-card">
             <div className="flex items-center gap-2 text-muted-foreground mb-3">
@@ -328,7 +336,20 @@ const SEO = () => {
               <span className="text-sm">Scan Refresh</span>
             </div>
             <p className="text-lg font-medium text-foreground">Ready</p>
-            <Button variant="ghost" size="sm" className="px-0 h-auto text-primary text-xs mt-1">Request new scan</Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="px-0 h-auto text-primary text-xs mt-1"
+              onClick={() => {
+                if (advisorData?.[0]?.id) {
+                  rescanCompetitor.mutate(advisorData[0].id);
+                } else {
+                  refetch();
+                }
+              }}
+            >
+              Request new scan
+            </Button>
           </div>
         </div>
       </div>
