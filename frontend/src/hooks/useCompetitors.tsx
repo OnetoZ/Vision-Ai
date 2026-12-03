@@ -61,7 +61,7 @@ export const useCompetitors = () => {
   });
 
   const addCompetitor = useMutation({
-    mutationFn: async (data: { name: string; url: string; industry?: string }) => {
+    mutationFn: async (data: { name: string; url: string; industry?: string; competitor_type?: string }) => {
       return await fetchApi('/competitors', {
         method: 'POST',
         body: JSON.stringify(data),
@@ -73,6 +73,22 @@ export const useCompetitors = () => {
     },
     onError: (err: any) => {
       toast.error(err.message || 'Failed to add competitor');
+    },
+  });
+
+  const updateCompetitor = useMutation({
+    mutationFn: async ({ id, name, competitor_type }: { id: string; name?: string; competitor_type?: string }) => {
+      return await fetchApi(`/competitors/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ name, competitor_type }),
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['competitors'] });
+      toast.success('Competitor updated!');
+    },
+    onError: (err: any) => {
+      toast.error(err.message || 'Failed to update competitor');
     },
   });
 
@@ -113,6 +129,7 @@ export const useCompetitors = () => {
     isError: competitorsQuery.isError,
     refetch: competitorsQuery.refetch,
     addCompetitor,
+    updateCompetitor,
     deleteCompetitor,
     rescanCompetitor,
     analyzeCompetitor: rescanCompetitor,

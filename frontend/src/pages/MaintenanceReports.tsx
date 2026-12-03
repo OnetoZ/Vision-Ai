@@ -93,7 +93,7 @@ const MaintenanceReports = () => {
                     <span className="text-sm text-muted-foreground mb-1">poor performing</span>
                   </div>
                   <p className="text-sm mt-2 text-muted-foreground">
-                    Lighthouse scores below 90/100.
+                    Vision scores below 90/100.
                   </p>
                 </div>
               </div>

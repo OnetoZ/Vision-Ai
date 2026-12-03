@@ -70,9 +70,8 @@ def is_same_domain(url: str, base_url: str) -> bool:
     try:
         url_host = urlparse(url).hostname or ""
         base_host = urlparse(base_url).hostname or ""
-        # Strip www prefix for comparison
-        url_host = url_host.lstrip("www.")
-        base_host = base_host.lstrip("www.")
+        url_host = url_host.removeprefix("www.")
+        base_host = base_host.removeprefix("www.")
         return url_host == base_host
     except Exception:
         return False

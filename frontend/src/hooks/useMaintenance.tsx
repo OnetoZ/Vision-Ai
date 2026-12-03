@@ -14,10 +14,20 @@ export interface MaintenanceFinding {
   date: string | null;
 }
 
+export interface TrackedSiteHealth {
+  id: string;
+  name: string;
+  url: string;
+  type: string;
+  status: string;
+  issuesCount: number;
+  lastAnalyzed: string | null;
+}
+
 export const useMaintenance = () => {
   return useQuery({
     queryKey: ['maintenance'],
-    queryFn: async (): Promise<{ findings: MaintenanceFinding[] }> => {
+    queryFn: async (): Promise<{ findings: MaintenanceFinding[]; trackedSites: TrackedSiteHealth[] }> => {
       const data = await fetchApi('/maintenance');
       return data;
     },

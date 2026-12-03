@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { useAuth } from './useAuth';
 import { fetchApi } from '@/lib/api';
 
@@ -8,29 +9,47 @@ export interface Product {
   name: string;
   description?: string;
   category?: string;
-  price?: string | number;
+  price?: string | number | null;
   currency?: string;
+  availability?: string | null;
   features?: string[];
   url?: string;
-  image_url?: string;
   created_at?: string;
 }
 
 export const useProducts = () => {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
 
-  return useQuery({
+  const query = useQuery({
     queryKey: ['products', user?.id],
     queryFn: async (): Promise<Product[]> => {
       if (!user) return [];
       try {
         const response = await fetchApi('/products');
         return Array.isArray(response) ? response : (response.products || []);
-      } catch (err) {
+      } catch {
         return [];
       }
     },
     enabled: !!user,
   });
-};
 
+  const extractProducts = useMutation({
+    mutationFn: async () => {
+      return fetchApi('/products/extract', { method: 'POST' });
+    },
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['products'] });
+      toast.success(`Extracted ${res?.extracted ?? 0} real products & services!`);
+    },
+    onError: (err: unknown) => {
+      toast.error((err as Error).message || 'Failed to extract products');
+    },
+  });
+
+  return {
+    ...query,
+    extractProducts,
+  };
+};

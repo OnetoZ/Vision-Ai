@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { useAuth } from './useAuth';
 import { fetchApi } from '@/lib/api';
 
@@ -44,6 +45,10 @@ export const useGapFinder = () => {
     },
     onSuccess: (data) => {
       queryClient.setQueryData(['gap-analysis', user?.id], data);
+      toast.success('Real AI Gap Analysis complete!');
+    },
+    onError: (err: unknown) => {
+      toast.error((err as Error).message || 'AI Gap Analysis failed');
     },
   });
 

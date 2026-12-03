@@ -1,14 +1,15 @@
-from fastapi import APIRouter, Depends
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
-from typing import List, Dict, Any
+from typing import Any, Dict, List
 
-from database import get_db
-from models.user import User
-from models.competitor import Competitor
-from models.finding import SEOFinding
-from models.crawl import CrawlRun
+from fastapi import APIRouter, Depends
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from auth import get_current_user
+from database import get_db
+from models.competitor import Competitor
+from models.crawl import CrawlRun
+from models.finding import SEOFinding
+from models.user import User
 
 router = APIRouter(prefix="/maintenance", tags=["maintenance"])
 
@@ -16,21 +17,29 @@ router = APIRouter(prefix="/maintenance", tags=["maintenance"])
 @router.get("")
 async def get_maintenance_findings(
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user)
-) -> Dict[str, List[Dict[str, Any]]]:
-    """Retrieve operational and technical maintenance findings across all tracked competitors."""
+    current_user: User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """Retrieve ONLY real operational and technical maintenance findings across tracked competitors."""
     comp_stmt = select(Competitor).where(Competitor.user_id == current_user.id)
     competitors = (await db.execute(comp_stmt)).scalars().all()
 
     findings: List[Dict[str, Any]] = []
+    tracked_sites: List[Dict[str, Any]] = []
 
     for comp in competitors:
-        crawl_stmt = select(CrawlRun).where(CrawlRun.competitor_id == comp.id).order_by(CrawlRun.created_at.desc()).limit(1)
+        crawl_stmt = (
+            select(CrawlRun)
+            .where(CrawlRun.competitor_id == comp.id)
+            .order_by(CrawlRun.created_at.desc())
+            .limit(1)
+        )
         latest_crawl = (await db.execute(crawl_stmt)).scalar_one_or_none()
 
+        site_findings_count = 0
         if latest_crawl:
-            find_stmt = select(SEOFinding).where(SEOFinding.crawl_run_id == latest_crawl.id).limit(15)
+            find_stmt = select(SEOFinding).where(SEOFinding.crawl_run_id == latest_crawl.id).limit(25)
             db_findings = (await db.execute(find_stmt)).scalars().all()
+            site_findings_count = len(db_findings)
             for f in db_findings:
                 findings.append({
                     "id": f.id,
@@ -45,34 +54,18 @@ async def get_maintenance_findings(
                     "date": f.created_at.isoformat() if f.created_at else None,
                 })
 
-        # Provide baseline operational checks if no findings in DB
-        if not findings:
-            findings.extend([
-                {
-                    "id": f"maint-{comp.id}-1",
-                    "competitorId": comp.id,
-                    "competitorName": comp.name,
-                    "competitorUrl": comp.url,
-                    "pageUrl": f"{comp.url}/pricing",
-                    "rule": "ROBOTS_TXT_ALLOW_AUDIT",
-                    "category": "Technical",
-                    "severity": "low",
-                    "description": f"Robots.txt header on {comp.name} successfully allows crawler indexing.",
-                    "date": comp.created_at.isoformat() if comp.created_at else None,
-                },
-                {
-                    "id": f"maint-{comp.id}-2",
-                    "competitorId": comp.id,
-                    "competitorName": comp.name,
-                    "competitorUrl": comp.url,
-                    "pageUrl": f"{comp.url}/services",
-                    "rule": "SSL_CERTIFICATE_VALID",
-                    "category": "Security",
-                    "severity": "info",
-                    "description": f"TLS 1.3 encryption certificate active and valid for {comp.name}.",
-                    "date": comp.created_at.isoformat() if comp.created_at else None,
-                }
-            ])
+        tracked_sites.append({
+            "id": comp.id,
+            "name": comp.name,
+            "url": comp.url,
+            "type": comp.competitor_type,
+            "status": latest_crawl.status if latest_crawl else comp.status,
+            "issuesCount": site_findings_count,
+            "lastAnalyzed": (
+                latest_crawl.completed_at.isoformat()
+                if (latest_crawl and latest_crawl.completed_at)
+                else (comp.last_scanned_at.isoformat() if comp.last_scanned_at else None)
+            ),
+        })
 
-    return {"findings": findings}
-
+    return {"findings": findings, "trackedSites": tracked_sites}

@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from config import get_settings
 from database import init_db
-from routers import auth, competitors, crawls, seo, content, pricing, insights, admin, products, gap_finder, youtube, maintenance, reports
+from routers import auth, competitors, crawls, seo, content, pricing, insights, admin, products, gap_finder, maintenance, reports
 
 settings = get_settings()
 
@@ -40,10 +40,16 @@ app.include_router(pricing.router, prefix="/api")
 app.include_router(insights.router, prefix="/api")
 app.include_router(products.router, prefix="/api")
 app.include_router(gap_finder.router, prefix="/api")
-app.include_router(youtube.router, prefix="/api")
 app.include_router(maintenance.router, prefix="/api")
 app.include_router(reports.router, prefix="/api")
 
 @app.get("/api/health")
 async def health_check():
-    return {"status": "ok"}
+    return {
+        "status": "ok",
+        "integrations": {
+            "gemini_configured": bool(settings.GOOGLE_API_KEY),
+            "firecrawl_configured": bool(settings.FIRECRAWL_API_KEY),
+            "pagespeed_configured": bool(settings.PAGESPEED_API_KEY),
+        },
+    }
