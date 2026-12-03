@@ -85,7 +85,7 @@ const Settings = () => {
               <Input value={websiteUrl} onChange={(e) => setWebsiteUrl(e.target.value)} className="bg-secondary" />
             </div>
           </div>
-          <Button onClick={handleSaveProfile} disabled={saving} className="mt-4 bg-gradient-primary text-primary-foreground">
+          <Button onClick={handleSaveProfile} disabled={saving} className="mt-4 bg-gradient-to-r from-primary to-accent text-primary-foreground font-semibold hover:opacity-90">
             {saving ? 'Saving...' : 'Save Changes'}
           </Button>
         </div>

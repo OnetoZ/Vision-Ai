@@ -100,7 +100,7 @@ const Dashboard = () => {
             <Button
               onClick={() => generateInsights.mutate({})}
               disabled={generateInsights.isPending}
-              className="bg-gradient-primary"
+              className="bg-gradient-to-r from-primary to-accent text-primary-foreground font-semibold hover:opacity-90"
             >
               {generateInsights.isPending ? (
                 <>

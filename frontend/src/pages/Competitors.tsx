@@ -150,7 +150,7 @@ const Competitors = () => {
               Start tracking your competitors by adding their website URLs. We'll automatically scrape and analyze their SEO, content, and pricing strategies.
             </p>
             <AddCompetitorModal>
-              <Button className="bg-gradient-primary">
+              <Button className="bg-gradient-to-r from-primary to-accent text-primary-foreground font-semibold hover:opacity-90">
                 <Plus className="w-4 h-4 mr-2" />
                 Add Your First Competitor
               </Button>
@@ -345,7 +345,7 @@ const Competitors = () => {
               <Button type="button" variant="outline" onClick={() => setEditingComp(null)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={updateCompetitor.isPending} className="bg-gradient-primary">
+              <Button type="submit" disabled={updateCompetitor.isPending} className="bg-gradient-to-r from-primary to-accent text-primary-foreground font-semibold hover:opacity-90">
                 {updateCompetitor.isPending ? 'Saving...' : 'Save'}
               </Button>
             </DialogFooter>
