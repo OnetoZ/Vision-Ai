@@ -56,7 +56,7 @@ async def run_crawl(competitor_id: str, crawl_run_id: str, db_factory) -> None:
             base_url = format_url(competitor.url)
 
             # Create fetcher and client
-            fetcher = Fetcher()
+            fetcher = Fetcher(delay=0.3)
             async with fetcher.create_client() as client:
                 # Phase 1: Fetch robots.txt
                 robots = RobotsParser()
