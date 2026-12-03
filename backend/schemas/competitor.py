@@ -9,6 +9,11 @@ class CompetitorCreate(BaseModel):
     competitor_type: str = "direct"
 
 
+class CompetitorUpdate(BaseModel):
+    name: str | None = None
+    competitor_type: str | None = None
+
+
 class CompetitorResponse(BaseModel):
     id: str
     user_id: str

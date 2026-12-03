@@ -57,7 +57,7 @@ const AddCompetitorModal = ({ children, open, onOpenChange }: AddCompetitorModal
             await addCompetitor.mutateAsync({
                 url,
                 name,
-                type,
+                competitor_type: type,
                 industry: 'Web Agency',
             });
 

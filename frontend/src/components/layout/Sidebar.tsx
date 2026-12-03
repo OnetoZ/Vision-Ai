@@ -12,7 +12,6 @@ import {
   Settings,
   ChevronLeft,
   ChevronRight,
-  Eye,
   Target,
   LogOut,
   Shield,
@@ -46,10 +45,11 @@ const Sidebar = () => {
     >
       {/* Logo */}
       <div className="flex items-center gap-3 px-5 py-6 border-b border-sidebar-border">
-        <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center glow-effect shrink-0">
-          <Eye className="w-5 h-5 text-primary-foreground" />
-        </div>
-        {!collapsed && (
+        {collapsed ? (
+          <span className="text-xl font-bold bg-gradient-to-r from-primary via-purple-400 to-accent bg-clip-text text-transparent mx-auto">
+            V
+          </span>
+        ) : (
           <span className="text-xl font-bold bg-gradient-to-r from-primary via-purple-400 to-accent bg-clip-text text-transparent">
             VisionAI
           </span>

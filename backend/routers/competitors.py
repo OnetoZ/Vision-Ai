@@ -11,7 +11,7 @@ from models.competitor import Competitor
 from models.crawl import CrawlRun
 from models.score import SEOScore
 from models.vision_report import VisionReport
-from schemas.competitor import CompetitorCreate, CompetitorResponse
+from schemas.competitor import CompetitorCreate, CompetitorUpdate, CompetitorResponse
 from auth import get_current_user
 from crawler.crawler import run_crawl
 from models.company_profile import CompanyProfile
@@ -139,6 +139,35 @@ async def delete_competitor(
     await db.commit()
 
     return {"success": True}
+
+
+@router.patch("/{competitor_id}", response_model=CompetitorResponse)
+async def update_competitor(
+    competitor_id: str,
+    request: CompetitorUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    stmt = select(Competitor).where(Competitor.id == competitor_id, Competitor.user_id == current_user.id)
+    comp = (await db.execute(stmt)).scalar_one_or_none()
+    if not comp:
+        raise HTTPException(status_code=404, detail="Competitor not found")
+
+    if request.name is not None:
+        cleaned = request.name.strip()
+        if not cleaned:
+            raise HTTPException(status_code=400, detail="Name cannot be empty")
+        comp.name = cleaned
+
+    if request.competitor_type is not None and comp.competitor_type != "self":
+        allowed_types = {"direct", "indirect", "aspirational"}
+        if request.competitor_type not in allowed_types:
+            raise HTTPException(status_code=400, detail="Invalid competitor type")
+        comp.competitor_type = request.competitor_type
+
+    await db.commit()
+    await db.refresh(comp)
+    return CompetitorResponse.model_validate(comp)
 
 
 @router.post("/{competitor_id}/rescan")
