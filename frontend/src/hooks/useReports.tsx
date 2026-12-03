@@ -29,6 +29,65 @@ export interface ReportHistoryItem {
     seo: number;
     agentic_browsing: number;
   };
+  speed_summary?: {
+    performance_grade: string;
+    performance_score: number;
+    page_size_display: string;
+    page_size_kb: number;
+    load_time_ms: number;
+    requests_probed: number;
+    total_links_checked: number;
+    broken_links_count: number;
+  };
+  performance_suggestions?: Array<{
+    grade: string;
+    score: number;
+    suggestion: string;
+    detail: string;
+  }>;
+  response_codes?: Array<{
+    code: number;
+    label: string;
+    count: number;
+  }>;
+  content_by_type?: Array<{
+    type: string;
+    requests: number;
+    size_bytes: number;
+    size_display: string;
+    percent_size: number;
+    percent_requests: number;
+  }>;
+  content_by_domain?: Array<{
+    domain: string;
+    requests: number;
+    size_bytes: number;
+    size_display: string;
+    percent_size: number;
+    percent_requests: number;
+  }>;
+  broken_links?: Array<{
+    url: string;
+    source_type: string;
+    found_in: string;
+    status_code: number;
+    reason: string;
+  }>;
+  file_requests?: Array<{
+    url: string;
+    type: string;
+    source: string;
+    domain: string;
+    status_code: number;
+    initial_status: number;
+    size_bytes: number;
+    size_kb: number;
+    load_ms: number;
+    has_cache: boolean;
+    is_compressed: boolean;
+    is_redirect: boolean;
+    error?: string | null;
+  }>;
   created_at: string;
 }
 
@@ -72,6 +131,65 @@ export interface VisionAuditReport {
     seo: number;
     agentic_browsing: number;
   };
+  speed_summary?: {
+    performance_grade: string;
+    performance_score: number;
+    page_size_display: string;
+    page_size_kb: number;
+    load_time_ms: number;
+    requests_probed: number;
+    total_links_checked: number;
+    broken_links_count: number;
+  };
+  performance_suggestions?: Array<{
+    grade: string;
+    score: number;
+    suggestion: string;
+    detail: string;
+  }>;
+  response_codes?: Array<{
+    code: number;
+    label: string;
+    count: number;
+  }>;
+  content_by_type?: Array<{
+    type: string;
+    requests: number;
+    size_bytes: number;
+    size_display: string;
+    percent_size: number;
+    percent_requests: number;
+  }>;
+  content_by_domain?: Array<{
+    domain: string;
+    requests: number;
+    size_bytes: number;
+    size_display: string;
+    percent_size: number;
+    percent_requests: number;
+  }>;
+  broken_links?: Array<{
+    url: string;
+    source_type: string;
+    found_in: string;
+    status_code: number;
+    reason: string;
+  }>;
+  file_requests?: Array<{
+    url: string;
+    type: string;
+    source: string;
+    domain: string;
+    status_code: number;
+    initial_status: number;
+    size_bytes: number;
+    size_kb: number;
+    load_ms: number;
+    has_cache: boolean;
+    is_compressed: boolean;
+    is_redirect: boolean;
+    error?: string | null;
+  }>;
   performance_metrics: Record<string, {
     value: string;
     score: number;

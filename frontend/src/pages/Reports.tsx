@@ -24,6 +24,9 @@ import {
   Database,
   Share2,
   Loader2,
+  Link2Off,
+  Activity,
+  Server,
 } from 'lucide-react';
 import AppLayout from '@/components/layout/AppLayout';
 import Header from '@/components/layout/Header';
@@ -48,6 +51,8 @@ const Reports = () => {
   const [auditTimestamp, setAuditTimestamp] = useState<number>(() => Date.now());
   const [expandedSection, setExpandedSection] = useState<string | null>('performance');
   const [showPassed, setShowPassed] = useState<Record<string, boolean>>({});
+  const [waterfallSort, setWaterfallSort] = useState<'order' | 'size' | 'time'>('order');
+  const [waterfallFilter, setWaterfallFilter] = useState<string>('ALL');
 
   // Sync initial URL if competitors load
   useEffect(() => {
@@ -454,27 +459,322 @@ const Reports = () => {
           </div>
         )}
 
-        {/* Transferred Assets Summary */}
+        {/* Transferred Assets Summary + Live Speed Summary */}
         {audit && audit.assets_summary && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="metric-card">
-              <span className="text-xs text-muted-foreground font-medium">Total Network Requests</span>
-              <p className="text-2xl font-bold text-foreground mt-1">{audit.assets_summary.total_requests} requests</p>
-              <div className="flex gap-2 text-[10px] text-muted-foreground mt-2">
-                <span>HTML: {audit.assets_summary.html_size}</span>
-                <span>•</span>
-                <span>CSS: {audit.assets_summary.css_size}</span>
+              <span className="text-xs text-muted-foreground font-medium">Page Size &amp; Grade</span>
+              <div className="flex items-baseline gap-2 mt-1">
+                <p className="text-2xl font-bold text-primary">
+                  {audit.speed_summary?.page_size_display || audit.assets_summary.total_transferred_size}
+                </p>
+                {audit.speed_summary && (
+                  <Badge variant="outline" className="text-xs font-bold border-primary/40 text-primary">
+                    Grade {audit.speed_summary.performance_grade} ({audit.speed_summary.performance_score})
+                  </Badge>
+                )}
+              </div>
+              <p className="text-[10px] text-muted-foreground mt-2">HTML: {audit.assets_summary.html_size} • CSS: {audit.assets_summary.css_size}</p>
+            </div>
+            <div className="metric-card">
+              <span className="text-xs text-muted-foreground font-medium">Measured Load Time</span>
+              <p className="text-2xl font-bold text-foreground mt-1">
+                {audit.speed_summary ? `${audit.speed_summary.load_time_ms} ms` : `${audit.ttfb_ms || 0} ms`}
+              </p>
+              <p className="text-[10px] text-muted-foreground mt-2">TTFB: {audit.ttfb_ms} ms ({audit.cdn_provider || 'Origin'})</p>
+            </div>
+            <div className="metric-card">
+              <span className="text-xs text-muted-foreground font-medium">Asset Requests</span>
+              <p className="text-2xl font-bold text-accent mt-1">
+                {audit.speed_summary?.requests_probed ?? audit.assets_summary.total_requests} requests
+              </p>
+              <p className="text-[10px] text-muted-foreground mt-2">{audit.assets_summary.js_size} • {audit.assets_summary.image_size}</p>
+            </div>
+            <div className="metric-card">
+              <span className="text-xs text-muted-foreground font-medium">Broken Links Found</span>
+              <p className={cn("text-2xl font-bold mt-1", (audit.speed_summary?.broken_links_count || 0) > 0 ? "text-rose-400" : "text-emerald-400")}>
+                {audit.speed_summary?.broken_links_count ?? 0} broken
+              </p>
+              <p className="text-[10px] text-muted-foreground mt-2">
+                Out of {audit.speed_summary?.total_links_checked ?? 0} links &amp; assets checked live
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Broken Links & HTTP Errors Report */}
+        {audit && audit.broken_links && (
+          <div className="glass-card rounded-2xl p-5 border border-border/60 space-y-3">
+            <div className="flex items-center justify-between flex-wrap gap-2 border-b border-border/50 pb-3">
+              <div className="flex items-center gap-2">
+                <Link2Off className={cn("w-4 h-4", audit.broken_links.length > 0 ? "text-rose-400" : "text-emerald-400")} />
+                <h3 className="font-bold text-foreground text-base">
+                  Broken Link &amp; Asset Checker ({audit.broken_links.length} Found / {audit.speed_summary?.total_links_checked ?? 0} Checked)
+                </h3>
+              </div>
+              <Badge
+                variant="outline"
+                className={cn(
+                  "text-xs",
+                  audit.broken_links.length > 0
+                    ? "border-rose-500/40 text-rose-400 bg-rose-500/10"
+                    : "border-emerald-500/40 text-emerald-400 bg-emerald-500/10"
+                )}
+              >
+                {audit.broken_links.length === 0 ? 'All Checked Links Healthy (0 Broken)' : `${audit.broken_links.length} Broken URL(s)`}
+              </Badge>
+            </div>
+
+            {audit.broken_links.length === 0 ? (
+              <div className="p-4 rounded-xl bg-emerald-500/5 border border-emerald-500/20 text-xs text-emerald-300 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>Every probed link, image, script, stylesheet, and sitemap route returned a healthy HTTP status (&lt; 400).</span>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left">
+                  <thead>
+                    <tr className="text-muted-foreground border-b border-border/50">
+                      <th className="py-2 px-3 font-semibold">Broken URL</th>
+                      <th className="py-2 px-3 font-semibold text-center">Type</th>
+                      <th className="py-2 px-3 font-semibold text-center">Found In</th>
+                      <th className="py-2 px-3 font-semibold text-center">Status / Error</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/30">
+                    {audit.broken_links.map((bl, idx) => (
+                      <tr key={idx} className="hover:bg-rose-500/5 transition-colors">
+                        <td className="py-2.5 px-3 font-mono text-foreground max-w-[380px] truncate">
+                          <a href={bl.url} target="_blank" rel="noreferrer" className="hover:text-primary hover:underline" title={bl.url}>
+                            {bl.url}
+                          </a>
+                        </td>
+                        <td className="py-2.5 px-3 text-center">
+                          <Badge variant="outline" className="text-[10px]">{bl.source_type}</Badge>
+                        </td>
+                        <td className="py-2.5 px-3 text-center font-mono text-muted-foreground">{bl.found_in}</td>
+                        <td className="py-2.5 px-3 text-center">
+                          <Badge variant="outline" className="text-[10px] border-rose-500/40 text-rose-400 bg-rose-500/10">
+                            {bl.reason}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Speed Test Optimization Grades + Response Codes + Content by Type & Domain */}
+        {audit && audit.performance_suggestions && (
+          <div className="space-y-4">
+            {/* Improve Page Performance Grades */}
+            <div className="glass-card rounded-2xl p-5 border border-border/60 space-y-3">
+              <div className="flex items-center gap-2 border-b border-border/50 pb-3">
+                <Activity className="w-4 h-4 text-primary" />
+                <h3 className="font-bold text-foreground text-base">Improve Page Performance</h3>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {audit.performance_suggestions.map((sug, idx) => (
+                  <div key={idx} className="p-3.5 rounded-xl bg-card/60 border border-border/50 flex items-center gap-3.5">
+                    <div
+                      className={cn(
+                        "w-12 h-10 rounded-lg border flex items-center justify-center font-black text-sm shrink-0",
+                        getScoreColor(sug.score)
+                      )}
+                    >
+                      {sug.grade} {sug.score}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-foreground">{sug.suggestion}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">{sug.detail}</p>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
-            <div className="metric-card">
-              <span className="text-xs text-muted-foreground font-medium">Total Transferred Size</span>
-              <p className="text-2xl font-bold text-primary mt-1">{audit.assets_summary.total_transferred_size}</p>
-              <p className="text-[10px] text-muted-foreground mt-2">Gzipped over wire</p>
+
+            {/* 3-Column Breakdown: Response Codes | Content by Type | Content by Domain */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              {/* Response Codes */}
+              <div className="glass-card rounded-2xl p-5 border border-border/60 space-y-3">
+                <h4 className="font-bold text-foreground text-sm border-b border-border/40 pb-2">Response Codes</h4>
+                <div className="space-y-2">
+                  {(audit.response_codes || []).map((rc) => (
+                    <div key={rc.code} className="flex items-center justify-between text-xs py-1.5 border-b border-border/20 last:border-0">
+                      <div className="flex items-center gap-2">
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "font-mono text-[10px]",
+                            rc.code >= 200 && rc.code < 300
+                              ? "border-emerald-500/40 text-emerald-400 bg-emerald-500/10"
+                              : rc.code >= 300 && rc.code < 400
+                              ? "border-amber-500/40 text-amber-400 bg-amber-500/10"
+                              : "border-rose-500/40 text-rose-400 bg-rose-500/10"
+                          )}
+                        >
+                          {rc.code === 0 ? 'ERR' : rc.code}
+                        </Badge>
+                        <span className="text-foreground">{rc.label}</span>
+                      </div>
+                      <span className="font-bold font-mono text-foreground">{rc.count}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Content Size & Requests by Content Type */}
+              <div className="glass-card rounded-2xl p-5 border border-border/60 space-y-3">
+                <h4 className="font-bold text-foreground text-sm border-b border-border/40 pb-2">Content Size &amp; Requests by Type</h4>
+                <div className="space-y-2">
+                  {(audit.content_by_type || []).map((ct) => (
+                    <div key={ct.type} className="space-y-1 text-xs py-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-foreground">{ct.type} ({ct.requests} reqs • {ct.percent_requests}%)</span>
+                        <span className="font-mono text-muted-foreground">{ct.size_display} ({ct.percent_size}%)</span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-secondary overflow-hidden">
+                        <div className="h-full bg-primary rounded-full" style={{ width: `${Math.max(3, ct.percent_size)}%` }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Content Size & Requests by Domain */}
+              <div className="glass-card rounded-2xl p-5 border border-border/60 space-y-3">
+                <h4 className="font-bold text-foreground text-sm border-b border-border/40 pb-2 flex items-center gap-1.5">
+                  <Server className="w-3.5 h-3.5 text-primary" /> Content Size &amp; Requests by Domain
+                </h4>
+                <div className="space-y-2 max-h-[260px] overflow-y-auto pr-1 scrollbar-thin">
+                  {(audit.content_by_domain || []).map((dom) => (
+                    <div key={dom.domain} className="space-y-1 text-xs py-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-foreground truncate">{dom.domain}</span>
+                        <span className="font-mono text-muted-foreground shrink-0">
+                          {dom.requests} reqs • {dom.size_display} ({dom.percent_size}%)
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-secondary overflow-hidden">
+                        <div className="h-full bg-accent rounded-full" style={{ width: `${Math.max(3, dom.percent_size)}%` }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
-            <div className="metric-card">
-              <span className="text-xs text-muted-foreground font-medium">Total Uncompressed Size</span>
-              <p className="text-2xl font-bold text-accent mt-1">{audit.assets_summary.total_resource_size}</p>
-              <p className="text-[10px] text-muted-foreground mt-2">Parsed in browser DOM</p>
+          </div>
+        )}
+
+        {/* File Requests Waterfall */}
+        {audit && audit.file_requests && audit.file_requests.length > 0 && (
+          <div className="glass-card rounded-2xl p-5 border border-border/60 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/50 pb-3">
+              <div>
+                <h3 className="font-bold text-foreground text-base">
+                  File Requests &amp; Probed Links ({audit.file_requests.length})
+                </h3>
+                <p className="text-xs text-muted-foreground">Live HTTP waterfall for assets, links, status codes, sizes, and load timings</p>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                {['ALL', 'HTML', 'Script', 'CSS', 'Image', 'Link', 'ERRORS'].map((fType) => (
+                  <button
+                    key={fType}
+                    type="button"
+                    onClick={() => setWaterfallFilter(fType)}
+                    className={cn(
+                      "px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all border",
+                      waterfallFilter === fType
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-secondary/50 text-muted-foreground border-border hover:text-foreground"
+                    )}
+                  >
+                    {fType === 'ERRORS' ? 'Broken Only' : fType}
+                  </button>
+                ))}
+                <select
+                  value={waterfallSort}
+                  onChange={(e) => setWaterfallSort(e.target.value as 'order' | 'size' | 'time')}
+                  className="px-2.5 py-1 bg-background/60 border border-border rounded-lg text-[11px] text-foreground"
+                >
+                  <option value="order">Sort: Discovery Order</option>
+                  <option value="time">Sort: Load Time</option>
+                  <option value="size">Sort: Size (KB)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto max-h-[420px] overflow-y-auto scrollbar-thin">
+              <table className="w-full text-xs text-left">
+                <thead className="sticky top-0 bg-card z-10">
+                  <tr className="text-muted-foreground border-b border-border/50">
+                    <th className="py-2 px-3 font-semibold">File / Link URL</th>
+                    <th className="py-2 px-3 font-semibold text-center">Type</th>
+                    <th className="py-2 px-3 font-semibold text-center">Status</th>
+                    <th className="py-2 px-3 font-semibold text-right">Size</th>
+                    <th className="py-2 px-3 font-semibold text-right">Load Time</th>
+                    <th className="py-2 px-3 font-semibold w-[140px]">Timing</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/20">
+                  {(() => {
+                    const maxLoad = Math.max(100, ...audit.file_requests.map((r) => r.load_ms));
+                    const filtered = audit.file_requests.filter((r) => {
+                      if (waterfallFilter === 'ALL') return true;
+                      if (waterfallFilter === 'ERRORS') return r.status_code >= 400 || r.status_code === 0;
+                      return r.type === waterfallFilter;
+                    });
+                    const sorted = [...filtered].sort((a, b) => {
+                      if (waterfallSort === 'size') return b.size_bytes - a.size_bytes;
+                      if (waterfallSort === 'time') return b.load_ms - a.load_ms;
+                      return 0;
+                    });
+                    return sorted.map((req, idx) => (
+                      <tr key={idx} className="hover:bg-secondary/30 transition-colors">
+                        <td className="py-2 px-3 font-mono text-foreground max-w-[340px] truncate">
+                          <a href={req.url} target="_blank" rel="noreferrer" className="hover:text-primary hover:underline" title={req.url}>
+                            {req.url}
+                          </a>
+                        </td>
+                        <td className="py-2 px-3 text-center">
+                          <Badge variant="outline" className="text-[10px]">{req.type}</Badge>
+                        </td>
+                        <td className="py-2 px-3 text-center">
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              "font-mono text-[10px]",
+                              req.status_code >= 200 && req.status_code < 300
+                                ? "border-emerald-500/40 text-emerald-400"
+                                : req.status_code >= 300 && req.status_code < 400
+                                ? "border-amber-500/40 text-amber-400"
+                                : "border-rose-500/40 text-rose-400 bg-rose-500/10"
+                            )}
+                          >
+                            {req.status_code === 0 ? 'ERR' : req.status_code}
+                          </Badge>
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono text-muted-foreground">{req.size_kb} KB</td>
+                        <td className="py-2 px-3 text-right font-mono text-foreground">{req.load_ms} ms</td>
+                        <td className="py-2 px-3">
+                          <div className="h-2 w-full rounded bg-secondary/70 overflow-hidden">
+                            <div
+                              className={cn(
+                                "h-full rounded",
+                                req.status_code >= 400 || req.status_code === 0 ? "bg-rose-500" : "bg-primary"
+                              )}
+                              style={{ width: `${Math.max(5, Math.round((req.load_ms / maxLoad) * 100))}%` }}
+                            />
+                          </div>
+                        </td>
+                      </tr>
+                    ));
+                  })()}
+                </tbody>
+              </table>
             </div>
           </div>
         )}
