@@ -2,6 +2,7 @@ import asyncio
 import json
 import uuid
 from typing import Any, Dict, List, Optional
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -31,6 +32,7 @@ class GenerateInsightsRequest(BaseModel):
     competitor_id: Optional[str] = None
     type: Optional[str] = None
     focus: Optional[str] = "all"
+    replace_existing: Optional[bool] = True
 
 
 class UpdateInsightRequest(BaseModel):
@@ -120,12 +122,13 @@ async def generate_insights(
         report_data = _safe_json_loads(report_record.report_json, {})
         target_url = report_record.url
 
-    # 2. If URL passed without report_id, find latest saved report or run a fresh live audit
+    # 2. If URL passed without report_id, find latest saved report by domain or run fresh audit
     elif target_url:
         formatted = target_url if target_url.startswith(("http://", "https://")) else f"https://{target_url}"
+        target_domain = (urlparse(formatted).hostname or "").replace("www.", "").lower()
         r_stmt = (
             select(VisionReport)
-            .where(VisionReport.user_id == current_user.id, VisionReport.url == formatted)
+            .where(VisionReport.user_id == current_user.id, VisionReport.domain == target_domain)
             .order_by(VisionReport.created_at.desc())
             .limit(1)
         )
@@ -291,6 +294,20 @@ async def generate_insights(
         "extracted_pricing": [{"plan": pp.plan_name, "price": pp.price, "currency": pp.currency} for pp in pricing_plans],
     }
 
+    focus_instruction = {
+        "performance": "Focus ALL 5 insights deeply on Web Performance & Core Web Vitals (TTFB, render-blocking scripts, image dimensions, DOM size, caching). Set category to 'Performance'.",
+        "seo": "Focus ALL 5 insights deeply on Technical & On-Page SEO, metadata, canonicals, internal linking, and SEO/GEO keyword targeting. Set category to 'SEO'.",
+        "agentic": "Focus ALL 5 insights deeply on Agentic Browsing & AI Search (GEO) Readiness (robots.txt AI bots, /llms.txt, JSON-LD, semantic landmarks, labeled controls). Set category to 'Agentic AI'.",
+    }.get(
+        focus,
+        """Generate 5 comprehensive, deeply actionable AI Insights covering:
+1. Performance & Core Web Vitals optimization (using actual TTFB, blocking scripts, image dims, DOM nodes from the report)
+2. Technical & On-Page SEO + Keyword Targeting (using actual title, meta description, headings, canonical, schema, and crawled findings)
+3. Accessibility & Security Best Practices (using actual unlabeled buttons, missing alt attributes, CSP/HSTS headers)
+4. Agentic Browsing & AI Search (GEO) Readiness (using robots.txt, llms.txt, JSON-LD schema, semantic landmarks)
+5. Competitive Growth & Content Positioning (comparing visible copy, products, pricing, and SEO keyword gaps)""",
+    )
+
     prompt = f"""
 You are a Principal Web Performance Architect, Technical SEO Strategist, and Agentic AI Web Engineer.
 Analyze the REAL website audit report and crawled competitive telemetry below.
@@ -299,12 +316,7 @@ DO NOT invent fake numbers or generic placeholder advice—reference the ACTUAL 
 REAL AUDIT & CRAWL DATA:
 {json.dumps(context_data, indent=2)}
 
-Generate 5 comprehensive, deeply actionable AI Insights covering:
-1. Performance & Core Web Vitals optimization (using actual TTFB, blocking scripts, image dims, DOM nodes from the report)
-2. Technical & On-Page SEO + Keyword Targeting (using actual title, meta description, headings, canonical, schema, and crawled findings)
-3. Accessibility & Security Best Practices (using actual unlabeled buttons, missing alt attributes, CSP/HSTS headers)
-4. Agentic Browsing & AI Search (GEO) Readiness (using robots.txt, llms.txt, JSON-LD schema, semantic landmarks)
-5. Competitive Growth & Content Positioning (comparing visible copy, products, pricing, and SEO keyword gaps)
+{focus_instruction}
 
 For EVERY single insight object, you MUST provide:
 - "title": Short, high-impact title referencing the real site/issue
@@ -336,6 +348,20 @@ Respond ONLY with a valid JSON array of these 5 objects. No markdown fences or e
             status_code=503,
             detail=f"Real AI generation failed ({exc}). Please check GOOGLE_API_KEY quota or retry in a moment.",
         )
+
+    replace_existing = True if payload is None or payload.replace_existing is None else payload.replace_existing
+    if replace_existing:
+        if target_url:
+            t_domain = (urlparse(target_url).hostname or "").replace("www.", "").lower()
+            if t_domain:
+                await db.execute(
+                    delete(AIInsight).where(
+                        AIInsight.user_id == current_user.id,
+                        AIInsight.target_url.ilike(f"%{t_domain}%"),
+                    )
+                )
+        else:
+            await db.execute(delete(AIInsight).where(AIInsight.user_id == current_user.id))
 
     created_records: List[AIInsight] = []
     for item in insights_data:

@@ -118,11 +118,18 @@ async def run_crawl(competitor_id: str, crawl_run_id: str, db_factory) -> None:
 
                     visited.add(url)
 
-                    # Fetch the page (JS-render homepage via Firecrawl if available, httpx for subpages)
+                    # Fetch the page (JS-render homepage via Firecrawl rawHtml if available, httpx fallback/head check)
                     start_time = time.monotonic()
                     html, content_type, status_code = "", "", 0
                     if url == homepage:
                         html, content_type, status_code = await fetcher.fetch_with_firecrawl(url)
+                        if html and "<title" not in html.lower():
+                            # Ensure <head> tags are preserved if Firecrawl returned stripped HTML
+                            resp = await fetcher.fetch(url, client)
+                            if resp is not None and resp.text and "<title" in resp.text.lower():
+                                html = resp.text
+                                content_type = resp.headers.get("content-type", "text/html")
+                                status_code = resp.status_code
                     if not html:
                         resp = await fetcher.fetch(url, client)
                         if resp is not None:
@@ -228,6 +235,8 @@ async def run_crawl(competitor_id: str, crawl_run_id: str, db_factory) -> None:
                         "content": content_data,
                         "products": product_data,
                         "status_code": status_code,
+                        "response_time_ms": elapsed_ms,
+                        "page_size_bytes": page_size,
                     })
 
                     crawl_run.pages_discovered = len(visited)

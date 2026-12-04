@@ -142,7 +142,8 @@ async def trigger_gap_analysis(
     }
 
     prompt = f"""
-You are a Competitive Strategy Analyst. Based ONLY on the real website telemetry, copy, pricing, and SEO findings below, identify concrete Market, Feature, Technical, and Pricing Gaps.
+You are a Competitive Strategy Analyst. Based ONLY on the real website telemetry, copy, pricing, and SEO findings below, compare MY COMPANY (type="self") against EACH COMPETITOR (type="direct"/"indirect"/"aspirational") and identify concrete Market, Feature, Technical, and Pricing Gaps between them.
+You MUST attribute gaps to the specific competitor_id being compared (do NOT only output gaps for the "self" site). Highlight what competitors offer or do better than my company, and where my company can outperform them.
 Do NOT invent fake companies or features unrelated to these websites.
 
 REAL DATA:

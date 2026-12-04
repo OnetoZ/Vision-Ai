@@ -30,6 +30,8 @@ const queryClient = new QueryClient({
     queries: {
       retry: 1,
       refetchOnWindowFocus: false,
+      staleTime: 1000 * 60 * 30,
+      gcTime: 1000 * 60 * 60,
     },
   },
 });
@@ -84,6 +86,10 @@ const App = () => (
             <BrowserRouter>
               <Routes>
                 <Route path="/" element={<Landing />} />
+                <Route path="/about" element={<Landing initialSection="about" />} />
+                <Route path="/features" element={<Landing initialSection="feature" />} />
+                <Route path="/integrations" element={<Landing initialSection="integration" />} />
+                <Route path="/blog" element={<Landing initialSection="blog" />} />
                 <Route path="/auth" element={<PublicRoute><Auth /></PublicRoute>} />
                 <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
                 <Route path="/admin" element={<ProtectedRoute requireAdmin><AdminDashboard /></ProtectedRoute>} />

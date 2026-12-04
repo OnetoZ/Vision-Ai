@@ -37,23 +37,26 @@ import { cn } from '@/lib/utils';
 import { useVisionReport, VisionRegion } from '@/hooks/useReports';
 import { useCompetitors } from '@/hooks/useCompetitors';
 import { useInsights } from '@/hooks/useInsights';
+import ConfirmActionDialog from '@/components/ConfirmActionDialog';
 import { toast } from 'sonner';
 
 const Reports = () => {
   const navigate = useNavigate();
   const { competitors } = useCompetitors();
-  const { generateInsights } = useInsights();
+  const { insights, generateInsights } = useInsights();
   const defaultUrl = competitors?.[0]?.url || '';
 
   const [inputUrl, setInputUrl] = useState(defaultUrl);
   const [activeUrl, setActiveUrl] = useState(defaultUrl);
   const [device, setDevice] = useState<'mobile' | 'desktop'>('mobile');
-  const [auditTimestamp, setAuditTimestamp] = useState<number>(() => Date.now());
+  const [forceRunCount, setForceRunCount] = useState<number>(0);
+  const [pendingAuditConfirm, setPendingAuditConfirm] = useState<{ url: string; device: 'mobile' | 'desktop' } | null>(null);
+  const [confirmInsightsOpen, setConfirmInsightsOpen] = useState(false);
   const [expandedSection, setExpandedSection] = useState<string | null>('performance');
   const [waterfallSort, setWaterfallSort] = useState<'order' | 'size' | 'time'>('order');
   const [waterfallFilter, setWaterfallFilter] = useState<string>('ALL');
 
-  // Sync initial URL once competitors load
+  // Sync initial URL once competitors load (loads cached report without re-running)
   useEffect(() => {
     if (competitors && competitors.length > 0 && !activeUrl) {
       const selfSite = competitors.find((c) => c.competitor_type === 'self') || competitors[0];
@@ -62,9 +65,9 @@ const Reports = () => {
     }
   }, [competitors, activeUrl]);
 
-  const { data: audit, isLoading, isFetching, isError, error } = useVisionReport(activeUrl, device, auditTimestamp);
+  const { data: audit, isLoading, isFetching, isError, error } = useVisionReport(activeUrl, device, forceRunCount);
 
-  const handleAnalyzeWithAI = async () => {
+  const runInsightsGeneration = async () => {
     if (!audit) return;
     try {
       await generateInsights.mutateAsync({
@@ -77,20 +80,54 @@ const Reports = () => {
     }
   };
 
-  const handleRunAudit = (overrideUrl?: string, overrideDevice?: 'mobile' | 'desktop') => {
-    const rawUrl = overrideUrl !== undefined ? overrideUrl : inputUrl;
-    if (!rawUrl.trim()) return;
+  const handleAnalyzeWithAI = () => {
+    if (!audit) return;
+    if (insights.length > 0) {
+      setConfirmInsightsOpen(true);
+      return;
+    }
+    void runInsightsGeneration();
+  };
+
+  const formatTargetUrl = (rawUrl: string) => {
     let formatted = rawUrl.trim();
     if (!formatted.startsWith('http://') && !formatted.startsWith('https://')) {
       formatted = `https://${formatted}`;
     }
+    return formatted;
+  };
+
+  const executeForceAudit = (targetUrl: string, targetDevice: 'mobile' | 'desktop') => {
+    setInputUrl(targetUrl);
+    setActiveUrl(targetUrl);
+    setDevice(targetDevice);
+    setForceRunCount((c) => c + 1);
+    toast.success(`Running fresh Vision audit for ${targetUrl}...`);
+  };
+
+  const handleSelectOrSwitch = (overrideUrl: string, overrideDevice?: 'mobile' | 'desktop') => {
+    const rawUrl = overrideUrl.trim();
+    if (!rawUrl) return;
+    const formatted = formatTargetUrl(rawUrl);
     setInputUrl(formatted);
     setActiveUrl(formatted);
-    if (overrideDevice) {
-      setDevice(overrideDevice);
+    if (overrideDevice) setDevice(overrideDevice);
+    setForceRunCount(0); // Check DB cache first for the selected URL/device
+  };
+
+  const handleRunAudit = (overrideUrl?: string, overrideDevice?: 'mobile' | 'desktop') => {
+    const rawUrl = overrideUrl !== undefined ? overrideUrl : inputUrl;
+    if (!rawUrl.trim()) return;
+    const formatted = formatTargetUrl(rawUrl);
+    const targetDevice = overrideDevice || device;
+
+    const sameTarget = formatted.replace(/\/+$/, '').toLowerCase() === activeUrl.replace(/\/+$/, '').toLowerCase() && targetDevice === device;
+    if (sameTarget && audit) {
+      setPendingAuditConfirm({ url: formatted, device: targetDevice });
+      return;
     }
-    setAuditTimestamp(Date.now());
-    toast.success(`Running Vision audit for ${formatted}...`);
+
+    handleSelectOrSwitch(formatted, targetDevice);
   };
 
   const getScoreColor = (score: number) => {
@@ -225,7 +262,7 @@ const Reports = () => {
                 className="w-full md:w-auto px-3 py-2.5 bg-background/60 border border-border rounded-xl text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 font-medium cursor-pointer shrink-0 h-10"
                 onChange={(e) => {
                   if (e.target.value) {
-                    handleRunAudit(e.target.value);
+                    handleSelectOrSwitch(e.target.value);
                   }
                 }}
                 value={activeUrl}
@@ -243,7 +280,7 @@ const Reports = () => {
             <div className="flex items-center bg-secondary/60 p-1 rounded-xl border border-border shrink-0 h-10">
               <button
                 type="button"
-                onClick={() => handleRunAudit(inputUrl, 'mobile')}
+                onClick={() => handleSelectOrSwitch(inputUrl || activeUrl, 'mobile')}
                 className={cn(
                   "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all h-8",
                   device === 'mobile' ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
@@ -253,7 +290,7 @@ const Reports = () => {
               </button>
               <button
                 type="button"
-                onClick={() => handleRunAudit(inputUrl, 'desktop')}
+                onClick={() => handleSelectOrSwitch(inputUrl || activeUrl, 'desktop')}
                 className={cn(
                   "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all h-8",
                   device === 'desktop' ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
@@ -270,18 +307,18 @@ const Reports = () => {
               <div className="flex items-center gap-3">
                 <span className="flex items-center gap-1 text-emerald-400 font-medium">
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  {audit.is_live_audit ? "Live HTTP Analyzed" : "State: succeeded"}
+                  {audit.cached ? "Cached Report Loaded" : "Live HTTP Analyzed"}
                 </span>
                 <span>•</span>
                 <span>Device: <strong className="text-foreground">{audit.device}</strong></span>
                 <span>•</span>
                 <span>Engine: <strong className="text-foreground">{audit.version || "Vision v13.5.0"}</strong></span>
                 <span>•</span>
-                <span>Throttling: <strong className="text-foreground">Slow 4G</strong></span>
+                <span>CDN: <strong className="text-foreground">{audit.cdn_provider || "Origin"}</strong></span>
               </div>
               <div className="flex items-center gap-1 text-muted-foreground">
                 <Clock className="w-3.5 h-3.5" />
-                <span>Audited {new Date(audit.requested_at).toLocaleTimeString()}</span>
+                <span>Audited {new Date(audit.cached_at || audit.requested_at).toLocaleString()}</span>
               </div>
             </div>
           )}
@@ -1038,6 +1075,31 @@ const Reports = () => {
           </div>
         )}
       </div>
+
+      <ConfirmActionDialog
+        open={!!pendingAuditConfirm}
+        onOpenChange={(open) => !open && setPendingAuditConfirm(null)}
+        title="Replace Cached Vision Audit?"
+        description={`A cached Vision report for ${pendingAuditConfirm?.url || activeUrl} (${pendingAuditConfirm?.device || device}) from ${audit ? new Date(audit.cached_at || audit.requested_at).toLocaleString() : 'earlier'} is already saved. Re-running will fetch fresh live metrics and replace the previous cached audit.`}
+        confirmLabel="Re-run & Replace"
+        onConfirm={() => {
+          if (pendingAuditConfirm) {
+            executeForceAudit(pendingAuditConfirm.url, pendingAuditConfirm.device);
+            setPendingAuditConfirm(null);
+          }
+        }}
+      />
+
+      <ConfirmActionDialog
+        open={confirmInsightsOpen}
+        onOpenChange={setConfirmInsightsOpen}
+        title="Replace Existing AI Insights?"
+        description={`You already have ${insights.length} saved AI insight(s). Generating new insights from this Vision report will replace the older insights for this site. Continue?`}
+        confirmLabel="Generate & Replace"
+        onConfirm={() => {
+          void runInsightsGeneration();
+        }}
+      />
     </AppLayout>
   );
 };

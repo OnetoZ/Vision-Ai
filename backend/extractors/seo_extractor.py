@@ -1,5 +1,5 @@
 """SEO data extraction from HTML using BeautifulSoup."""
-from urllib.parse import urlparse
+import re
 from bs4 import BeautifulSoup
 from crawler.url_utils import is_same_domain
 
@@ -10,31 +10,34 @@ def extract_seo_data(soup: BeautifulSoup, page_url: str, base_url: str) -> dict:
 
     # Title
     title_tag = soup.find("title")
-    title = title_tag.get_text(strip=True) if title_tag else None
-    data["title"] = title
+    title = title_tag.get_text(" ", strip=True) if title_tag else None
+    data["title"] = title or None
     data["title_length"] = len(title) if title else 0
 
-    # Meta description
-    meta_desc = soup.find("meta", attrs={"name": "description"})
+    # Meta description (case-insensitive)
+    meta_desc = soup.find("meta", attrs={"name": re.compile(r"^description$", re.I)})
     description = meta_desc.get("content", "").strip() if meta_desc else None
-    data["meta_description"] = description
+    data["meta_description"] = description or None
     data["meta_description_length"] = len(description) if description else 0
 
-    # Headings
-    data["h1"] = [h.get_text(strip=True) for h in soup.find_all("h1")]
-    data["h2"] = [h.get_text(strip=True) for h in soup.find_all("h2")]
-    data["h3"] = [h.get_text(strip=True) for h in soup.find_all("h3")]
+    # Headings (ignore empty tags, preserve spaces across inline tags/<br>)
+    data["h1"] = [t for h in soup.find_all("h1") if (t := h.get_text(" ", strip=True))]
+    data["h2"] = [t for h in soup.find_all("h2") if (t := h.get_text(" ", strip=True))]
+    data["h3"] = [t for h in soup.find_all("h3") if (t := h.get_text(" ", strip=True))]
 
     # Canonical
-    canonical = soup.find("link", attrs={"rel": "canonical"})
-    data["canonical_url"] = canonical.get("href", "").strip() if canonical else None
+    canonical = soup.find(
+        "link",
+        attrs={"rel": lambda v: bool(v) and "canonical" in ([x.lower() for x in v] if isinstance(v, list) else [str(v).lower()])},
+    )
+    data["canonical_url"] = (canonical.get("href", "").strip() or None) if canonical else None
 
     # Meta robots
-    robots_meta = soup.find("meta", attrs={"name": "robots"})
-    data["meta_robots"] = robots_meta.get("content", "").strip() if robots_meta else None
+    robots_meta = soup.find("meta", attrs={"name": re.compile(r"^robots$", re.I)})
+    data["meta_robots"] = (robots_meta.get("content", "").strip() or None) if robots_meta else None
 
     # Viewport (mobile-friendliness check)
-    viewport = soup.find("meta", attrs={"name": "viewport"})
+    viewport = soup.find("meta", attrs={"name": re.compile(r"^viewport$", re.I)})
     data["has_viewport"] = viewport is not None
 
     # Images

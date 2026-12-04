@@ -121,11 +121,11 @@ class Fetcher:
             app = FirecrawlApp(api_key=settings.FIRECRAWL_API_KEY)
             
             def do_scrape():
-                return app.scrape(url, formats=['html'])
+                return app.scrape(url, formats=['rawHtml', 'html'])
                 
             response = await asyncio.to_thread(do_scrape)
             
-            html = getattr(response, 'html', '')
+            html = getattr(response, 'raw_html', None) or getattr(response, 'rawHtml', None) or getattr(response, 'html', '') or ''
 
             
             if not html:

@@ -30,6 +30,7 @@ settings = get_settings()
 class VisionAuditRequest(BaseModel):
     url: str
     device: Optional[str] = "mobile"
+    force: Optional[bool] = True
 
 
 async def analyze_vision_audit(
@@ -667,6 +668,8 @@ async def analyze_vision_audit(
         "version": "Vision v13.5.0 Engine",
         "requested_at": now_iso,
         "is_live_audit": True,
+        "cached": False,
+        "cached_at": now_iso,
         "ttfb_ms": ttfb_ms,
         "status_code": status_code,
         "redirect_count": redirect_count,
@@ -912,18 +915,48 @@ async def analyze_vision_audit(
 async def get_vision_report(
     url: Optional[str] = Query(None),
     device: Optional[str] = Query("mobile"),
+    force: bool = Query(False),
     _t: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Run live Vision web audit across 7 regions including India, and persist result."""
+    """Return cached Vision audit from DB if available; run live HTTP audit only if uncached or force=True."""
     target_url = url
     if not target_url:
         comp_stmt = select(Competitor).where(Competitor.user_id == current_user.id)
         competitors = (await db.execute(comp_stmt)).scalars().all()
         if not competitors:
             raise HTTPException(status_code=400, detail="Provide a URL or add a website in Competitors first.")
-        target_url = competitors[0].url
+        self_comp = next((c for c in competitors if c.competitor_type == "self"), competitors[0])
+        target_url = self_comp.url
+
+    clean_url = target_url.strip()
+    if not clean_url.startswith("http://") and not clean_url.startswith("https://"):
+        clean_url = f"https://{clean_url}"
+    target_domain = (urlparse(clean_url).hostname or "").replace("www.", "").lower()
+    norm_device = (device or "mobile").capitalize()
+
+    if not force and target_domain:
+        cached_stmt = (
+            select(VisionReport)
+            .where(
+                VisionReport.user_id == current_user.id,
+                VisionReport.domain == target_domain,
+                VisionReport.device == norm_device,
+            )
+            .order_by(VisionReport.created_at.desc())
+            .limit(1)
+        )
+        cached_row = (await db.execute(cached_stmt)).scalar_one_or_none()
+        if cached_row and cached_row.report_json:
+            try:
+                cached_payload = json.loads(cached_row.report_json)
+                cached_payload["id"] = cached_row.id
+                cached_payload["cached"] = True
+                cached_payload["cached_at"] = cached_row.created_at.isoformat() if cached_row.created_at else cached_payload.get("requested_at")
+                return cached_payload
+            except Exception:
+                pass
 
     return await analyze_vision_audit(target_url, device or "mobile", db=db, user_id=current_user.id)
 
@@ -935,7 +968,15 @@ async def run_vision_audit(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Run live Vision web audit from POST payload."""
+    """Run live Vision web audit from POST payload (or return cached unless force=True)."""
+    if not payload.force:
+        return await get_vision_report(
+            url=payload.url,
+            device=payload.device or "mobile",
+            force=False,
+            db=db,
+            current_user=current_user,
+        )
     return await analyze_vision_audit(payload.url, payload.device or "mobile", db=db, user_id=current_user.id)
 
 

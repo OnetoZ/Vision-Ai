@@ -117,6 +117,8 @@ export interface VisionAuditReport {
   version: string;
   requested_at: string;
   is_live_audit?: boolean;
+  cached?: boolean;
+  cached_at?: string;
   ttfb_ms?: number;
   status_code?: number;
   cdn_provider?: string;
@@ -242,26 +244,32 @@ export interface VisionAuditReport {
 
 export type LighthouseAuditReport = VisionAuditReport;
 
-export const useVisionReport = (url?: string, device: string = 'mobile', timestamp?: number) => {
+export const useVisionReport = (url?: string, device: string = 'mobile', forceRunCount: number = 0) => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
   return useQuery({
-    queryKey: ['vision-report', url, device, timestamp, user?.id],
+    queryKey: ['vision-report', url, device, forceRunCount, user?.id],
     queryFn: async (): Promise<VisionAuditReport> => {
       const params = new URLSearchParams();
       if (url) params.append('url', url);
       params.append('device', device);
-      if (timestamp) params.append('_t', String(timestamp));
+      if (forceRunCount > 0) {
+        params.append('force', 'true');
+        params.append('_t', String(Date.now()));
+      }
 
       const endpoint = `/reports/vision?${params.toString()}`;
       const result = await fetchApi(endpoint);
-      queryClient.invalidateQueries({ queryKey: ['report-history'] });
-      queryClient.invalidateQueries({ queryKey: ['seo-history'] });
+      if (!result?.cached) {
+        queryClient.invalidateQueries({ queryKey: ['report-history'] });
+        queryClient.invalidateQueries({ queryKey: ['seo-history'] });
+        queryClient.invalidateQueries({ queryKey: ['maintenance'] });
+      }
       return result;
     },
     enabled: !!user && !!url,
-    staleTime: 0,
+    staleTime: 1000 * 60 * 30,
     retry: false,
   });
 };

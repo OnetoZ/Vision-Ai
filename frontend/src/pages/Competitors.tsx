@@ -31,6 +31,7 @@ import { cn, getHostname } from '@/lib/utils';
 import { useCompetitors, Competitor } from '@/hooks/useCompetitors';
 import { formatDistanceToNow } from 'date-fns';
 import AddCompetitorModal from '@/components/competitors/AddCompetitorModal';
+import ConfirmActionDialog from '@/components/ConfirmActionDialog';
 
 const formatLastScanned = (timeStr?: string | null) => {
   if (!timeStr) return 'Not scanned yet';
@@ -55,6 +56,7 @@ const Competitors = () => {
   const [editingComp, setEditingComp] = useState<Competitor | null>(null);
   const [editName, setEditName] = useState('');
   const [editType, setEditType] = useState<'direct' | 'indirect' | 'aspirational'>('direct');
+  const [rescanTarget, setRescanTarget] = useState<Competitor | null>(null);
 
   const {
     competitors,
@@ -233,7 +235,13 @@ const Competitors = () => {
                             Edit
                           </DropdownMenuItem>
                           <DropdownMenuItem
-                            onClick={() => rescanCompetitor.mutate(competitor)}
+                            onClick={() => {
+                              if (competitor.last_scanned_at) {
+                                setRescanTarget(competitor);
+                              } else {
+                                rescanCompetitor.mutate(competitor);
+                              }
+                            }}
                             disabled={rescanCompetitor.isPending}
                           >
                             <RefreshCw className="w-4 h-4 mr-2" />
@@ -359,6 +367,20 @@ const Competitors = () => {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmActionDialog
+        open={!!rescanTarget}
+        onOpenChange={(open) => !open && setRescanTarget(null)}
+        title="Rescan & Replace Competitor Data?"
+        description={`${rescanTarget?.name || 'This site'} was last scanned ${formatLastScanned(rescanTarget?.last_scanned_at)}. Rescanning will crawl live pages and replace cached SEO, product, and pricing snapshots.`}
+        confirmLabel="Rescan & Replace"
+        onConfirm={() => {
+          if (rescanTarget) {
+            rescanCompetitor.mutate(rescanTarget);
+            setRescanTarget(null);
+          }
+        }}
+      />
     </AppLayout>
   );
 };

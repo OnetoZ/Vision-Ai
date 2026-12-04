@@ -24,6 +24,7 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { useInsights, Insight } from '@/hooks/useInsights';
 import { useReportHistory } from '@/hooks/useReports';
+import ConfirmActionDialog from '@/components/ConfirmActionDialog';
 import { toast } from 'sonner';
 
 const getTypeIcon = (type: string) => {
@@ -74,6 +75,7 @@ const Insights = () => {
   const [customUrl, setCustomUrl] = useState<string>('');
   const [focusArea, setFocusArea] = useState<string>('all');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [confirmRegenerate, setConfirmRegenerate] = useState(false);
 
   const { insights, isLoading, generateInsights, markAsActioned, deleteInsight } = useInsights();
   const { data: reportHistory = [] } = useReportHistory();
@@ -84,6 +86,12 @@ const Insights = () => {
   const actionedCount = insights.filter((i) => i.is_actioned).length;
 
   const filteredInsights = insights.filter((insight) => {
+    if (focusArea !== 'all') {
+      const cat = (insight.category || '').toLowerCase();
+      if (focusArea === 'performance' && !cat.includes('performance')) return false;
+      if (focusArea === 'seo' && !cat.includes('seo')) return false;
+      if (focusArea === 'agentic' && !cat.includes('agentic')) return false;
+    }
     if (!activeFilter) return true;
     if (activeFilter === 'unread') return !insight.is_read && !insight.is_actioned;
     if (activeFilter === 'high') return insight.priority === 'high';
@@ -129,14 +137,22 @@ const Insights = () => {
     setTimeout(() => setCopiedKey(null), 2000);
   };
 
-  const handleGenerateFromReport = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
+  const runGenerateInsights = () => {
     const targetReport = selectedReportId || (customUrl.trim() ? undefined : reportHistory[0]?.id);
     generateInsights.mutate({
       reportId: targetReport,
       url: customUrl.trim() || undefined,
       focus: focusArea,
     });
+  };
+
+  const handleGenerateFromReport = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (insights.length > 0) {
+      setConfirmRegenerate(true);
+      return;
+    }
+    runGenerateInsights();
   };
 
   return (
@@ -566,6 +582,15 @@ const Insights = () => {
           )}
         </div>
       </div>
+
+      <ConfirmActionDialog
+        open={confirmRegenerate}
+        onOpenChange={setConfirmRegenerate}
+        title="Replace Cached AI Insights?"
+        description={`You currently have ${insights.length} cached AI insight(s) saved. Re-running AI analysis will replace the old insights for this domain with newly generated recommendations.`}
+        confirmLabel="Generate & Replace"
+        onConfirm={runGenerateInsights}
+      />
     </AppLayout>
   );
 };

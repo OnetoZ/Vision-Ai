@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Package, Plus, Minus, RefreshCw, ArrowRight, Calendar, Globe, Box, Tag } from 'lucide-react';
 import AppLayout from '@/components/layout/AppLayout';
 import Header from '@/components/layout/Header';
@@ -5,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { cn, getHostname } from '@/lib/utils';
 import { useCompetitors } from '@/hooks/useCompetitors';
 import { useProducts } from '@/hooks/useProducts';
+import ConfirmActionDialog from '@/components/ConfirmActionDialog';
 import {
   Dialog,
   DialogContent,
@@ -15,6 +17,7 @@ import {
 } from '@/components/ui/dialog';
 
 const Products = () => {
+  const [confirmExtract, setConfirmExtract] = useState(false);
   const { competitors, isLoading: compLoading } = useCompetitors();
   const { data: products, isLoading: prodLoading, extractProducts } = useProducts();
 
@@ -38,7 +41,13 @@ const Products = () => {
       >
         <Button
           size="sm"
-          onClick={() => extractProducts.mutate()}
+          onClick={() => {
+            if (totalProducts > 0) {
+              setConfirmExtract(true);
+            } else {
+              extractProducts.mutate();
+            }
+          }}
           disabled={extractProducts.isPending || !competitors?.length}
           className="bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 h-8 text-xs"
         >
@@ -205,6 +214,15 @@ const Products = () => {
           )}
         </div>
       </div>
+
+      <ConfirmActionDialog
+        open={confirmExtract}
+        onOpenChange={setConfirmExtract}
+        title="Replace Cached Products & Offerings?"
+        description={`You already have ${totalProducts} cached product(s)/offering(s) stored. Re-extracting will fetch live site pages and replace the old catalog with updated data.`}
+        confirmLabel="Re-extract & Replace"
+        onConfirm={() => extractProducts.mutate()}
+      />
     </AppLayout>
   );
 };

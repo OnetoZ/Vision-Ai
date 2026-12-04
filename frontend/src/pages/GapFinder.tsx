@@ -21,6 +21,7 @@ import {
 import { useGapFinder } from '@/hooks/useGapFinder';
 import { cn } from '@/lib/utils';
 import { useCompetitors } from '@/hooks/useCompetitors';
+import ConfirmActionDialog from '@/components/ConfirmActionDialog';
 
 export interface GeneralGap {
   title: string;
@@ -46,6 +47,7 @@ export interface FinalSuggestion {
 const GapFinder = () => {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<'all' | 'features' | 'pricing' | 'quick-wins'>('all');
+  const [confirmRegenerate, setConfirmRegenerate] = useState(false);
   const { data: analysis, isLoading, generateAnalysis, isGenerating } = useGapFinder();
   const { competitors } = useCompetitors();
 
@@ -98,7 +100,13 @@ const GapFinder = () => {
         subtitle="Deep competitive analysis and strategic growth opportunities"
       >
         <Button
-          onClick={() => generateAnalysis()}
+          onClick={() => {
+            if (allWebsiteGaps.length > 0) {
+              setConfirmRegenerate(true);
+            } else {
+              generateAnalysis();
+            }
+          }}
           disabled={isGenerating || competitors?.length === 0}
           className="rounded-full mauve-btn-primary px-4 h-9 text-xs gap-2"
         >
@@ -323,6 +331,15 @@ const GapFinder = () => {
             )}
           </div>
       </div>
+
+      <ConfirmActionDialog
+        open={confirmRegenerate}
+        onOpenChange={setConfirmRegenerate}
+        title="Replace Existing Gap Analysis?"
+        description={`You already have ${allWebsiteGaps.length} cached competitive gap(s) saved. Re-running AI Gap Analysis will check live sites and replace the old gap data with fresh results.`}
+        confirmLabel="Re-run & Replace"
+        onConfirm={() => generateAnalysis()}
+      />
     </AppLayout>
   );
 };

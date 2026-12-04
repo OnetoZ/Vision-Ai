@@ -6,6 +6,7 @@ import Header from '@/components/layout/Header';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { usePriceMonitor } from '@/hooks/usePriceMonitor';
+import ConfirmActionDialog from '@/components/ConfirmActionDialog';
 import {
   BarChart as RechartsBarChart,
   Bar,
@@ -22,6 +23,7 @@ const Pricing = () => {
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme !== 'light';
   const [planTab, setPlanTab] = useState<'all' | 'priced' | 'custom'>('all');
+  const [confirmRescan, setConfirmRescan] = useState(false);
   const { data: monitorData = [], isLoading, extractPricing } = usePriceMonitor();
 
   const allPlans = monitorData.flatMap((c) =>
@@ -90,7 +92,13 @@ const Pricing = () => {
       >
         <Button
           size="sm"
-          onClick={() => extractPricing.mutate()}
+          onClick={() => {
+            if (allPlans.length > 0) {
+              setConfirmRescan(true);
+            } else {
+              extractPricing.mutate();
+            }
+          }}
           disabled={extractPricing.isPending}
           className="rounded-full mauve-btn-primary gap-1.5 h-8 px-4 text-xs"
         >
@@ -329,6 +337,15 @@ const Pricing = () => {
           </div>
         </div>
       </div>
+
+      <ConfirmActionDialog
+        open={confirmRescan}
+        onOpenChange={setConfirmRescan}
+        title="Replace Cached Pricing Data?"
+        description={`You currently have ${allPlans.length} cached pricing tier(s) stored. Re-scanning will check live competitor pricing pages and replace the old pricing data.`}
+        confirmLabel="Re-scan & Replace"
+        onConfirm={() => extractPricing.mutate()}
+      />
     </AppLayout>
   );
 };

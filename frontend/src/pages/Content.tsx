@@ -6,10 +6,12 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { useContentTracker } from '@/hooks/useContentTracker';
+import ConfirmActionDialog from '@/components/ConfirmActionDialog';
 
 const Content = () => {
   const { data: trackerData, isLoading, refetch, syncContent } = useContentTracker();
   const [expandedSiteIds, setExpandedSiteIds] = useState<Record<string, boolean>>({});
+  const [confirmSync, setConfirmSync] = useState(false);
 
   const toggleSiteDropdown = (id: string) => {
     setExpandedSiteIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -41,7 +43,13 @@ const Content = () => {
       >
         <Button
           size="sm"
-          onClick={() => syncContent.mutate()}
+          onClick={() => {
+            if (totalArticles > 0) {
+              setConfirmSync(true);
+            } else {
+              syncContent.mutate();
+            }
+          }}
           disabled={syncContent.isPending}
           className="bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 h-8 text-xs font-semibold"
         >
@@ -238,6 +246,15 @@ const Content = () => {
           </div>
         </div>
       </div>
+
+      <ConfirmActionDialog
+        open={confirmSync}
+        onOpenChange={setConfirmSync}
+        title="Replace Cached Content Snapshots?"
+        description={`You currently have ${totalArticles} cached route(s) indexed. Syncing all routes will re-crawl sitemaps and live pages and replace old snapshots with updated content.`}
+        confirmLabel="Sync & Replace"
+        onConfirm={() => syncContent.mutate()}
+      />
     </AppLayout>
   );
 };

@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Database, Palette, User, CheckCircle2, XCircle, RefreshCw } from 'lucide-react';
+import { Bell, Database, Palette, User, CheckCircle2, XCircle, RefreshCw, ArrowRight } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useQuery } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
 import AppLayout from '@/components/layout/AppLayout';
 import Header from '@/components/layout/Header';
 import { Button } from '@/components/ui/button';
@@ -9,12 +10,17 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { useAuthContext } from '@/lib/auth';
+import { useInsights } from '@/hooks/useInsights';
 import { fetchApi } from '@/lib/api';
 import { toast } from 'sonner';
 
 const Settings = () => {
+  const navigate = useNavigate();
   const { user, updateUser } = useAuthContext();
+  const { unreadCount } = useInsights();
   const { resolvedTheme, setTheme } = useTheme();
+  const displayName = user?.full_name || user?.email?.split('@')[0] || 'VisionAI';
+  const userInitial = (displayName[0] || 'V').toUpperCase();
   const [fullName, setFullName] = useState(user?.full_name || '');
   const [brandName, setBrandName] = useState(user?.brand_name || '');
   const [websiteUrl, setWebsiteUrl] = useState(user?.website_url || '');
@@ -60,13 +66,19 @@ const Settings = () => {
       <div className="p-6 space-y-6 max-w-4xl">
         {/* Profile Settings */}
         <div className="glass-card rounded-xl p-6">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="p-2 rounded-lg bg-primary/20 text-primary">
-              <User className="w-5 h-5" />
+          <div className="flex items-center justify-between gap-4 mb-6 flex-wrap">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-full bg-gradient-to-br from-zinc-900 via-zinc-700 to-zinc-600 dark:from-white dark:via-zinc-200 dark:to-zinc-400 text-white dark:text-zinc-950 font-bold text-sm flex items-center justify-center shrink-0 ring-1 ring-zinc-300 dark:ring-white/40">
+                {userInitial}
+              </div>
+              <div>
+                <h3 className="font-semibold text-foreground">{displayName}</h3>
+                <p className="text-xs text-muted-foreground">{user?.email}</p>
+              </div>
             </div>
-            <div>
-              <h3 className="font-semibold text-foreground">Profile Settings</h3>
-              <p className="text-sm text-muted-foreground">Manage your account information</p>
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <User className="w-4 h-4 text-primary" />
+              <span>Account Profile</span>
             </div>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -126,6 +138,28 @@ const Settings = () => {
                 </p>
               </div>
             ))}
+          </div>
+        </div>
+
+        {/* Insights & Alerts */}
+        <div className="glass-card rounded-xl p-6">
+          <div className="flex items-center justify-between gap-4 flex-wrap">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-primary/20 text-primary">
+                <Bell className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-semibold text-foreground">AI Insights &amp; Notifications</h3>
+                <p className="text-sm text-muted-foreground">
+                  {unreadCount > 0
+                    ? `You have ${unreadCount} unread AI insight${unreadCount === 1 ? '' : 's'} ready to review.`
+                    : 'All generated AI insights have been reviewed.'}
+                </p>
+              </div>
+            </div>
+            <Button variant="outline" size="sm" onClick={() => navigate('/insights')} className="gap-1.5">
+              Open AI Insights <ArrowRight className="w-3.5 h-3.5" />
+            </Button>
           </div>
         </div>
 

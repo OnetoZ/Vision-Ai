@@ -5,7 +5,13 @@ import {
   BarChart2,
   Bell,
   Bot,
+  CheckCircle2,
+  Code2,
+  Cpu,
+  Database,
+  Globe,
   Home,
+  Lock,
   Mic,
   Search,
   Settings,
@@ -17,7 +23,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { fetchApi } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
-type DashboardFilterTab = 'All' | 'Withdrawal' | 'Savings' | 'Deposit';
+type DashboardFilterTab = 'All' | 'SEO' | 'Agentic' | 'Gaps';
 
 const NAV_LINKS = ['Home', 'About', 'Feature', 'Pricing', 'Integration', 'Blog'] as const;
 
@@ -28,36 +34,36 @@ const DASHBOARD_BARS: Record<DashboardFilterTab, { month: string; height: number
     { month: 'Jul', height: 70 },
     { month: 'Aug', height: 44 },
     { month: 'Sep', height: 54 },
-    { month: 'Oct', height: 78, active: true, badge: '+$32.45' },
+    { month: 'Oct', height: 78, active: true, badge: '+16%' },
     { month: 'Nov', height: 58 },
     { month: 'Dec', height: 68 },
   ],
-  Withdrawal: [
+  SEO: [
     { month: 'May', height: 42 },
     { month: 'Jun', height: 60 },
     { month: 'Jul', height: 38 },
-    { month: 'Aug', height: 72, active: true, badge: '+$18.90' },
+    { month: 'Aug', height: 72, active: true, badge: '+14%' },
     { month: 'Sep', height: 48 },
     { month: 'Oct', height: 54 },
     { month: 'Nov', height: 40 },
     { month: 'Dec', height: 50 },
   ],
-  Savings: [
+  Agentic: [
     { month: 'May', height: 52 },
     { month: 'Jun', height: 58 },
     { month: 'Jul', height: 66 },
     { month: 'Aug', height: 62 },
     { month: 'Sep', height: 76 },
-    { month: 'Oct', height: 84, active: true, badge: '+$64.20' },
+    { month: 'Oct', height: 84, active: true, badge: '+22%' },
     { month: 'Nov', height: 72 },
     { month: 'Dec', height: 80 },
   ],
-  Deposit: [
+  Gaps: [
     { month: 'May', height: 70 },
     { month: 'Jun', height: 54 },
     { month: 'Jul', height: 64 },
     { month: 'Aug', height: 58 },
-    { month: 'Sep', height: 82, active: true, badge: '+$49.10' },
+    { month: 'Sep', height: 82, active: true, badge: '+18%' },
     { month: 'Oct', height: 68 },
     { month: 'Nov', height: 74 },
     { month: 'Dec', height: 62 },
@@ -96,13 +102,31 @@ const DiagonalLightBeam = () => (
   />
 );
 
-const Landing = () => {
+const Landing = ({ initialSection = 'home' }: { initialSection?: 'home' | 'about' | 'feature' | 'pricing' | 'integration' | 'blog' }) => {
   const navigate = useNavigate();
   const { isAuthenticated, user } = useAuth();
   const [activeNav, setActiveNav] = useState<(typeof NAV_LINKS)[number]>('Home');
   const [activeDashTab, setActiveDashTab] = useState<DashboardFilterTab>('All');
   const [dashSearch, setDashSearch] = useState('');
   const [backendHealthy, setBackendHealthy] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const map: Record<string, { nav: (typeof NAV_LINKS)[number]; id: string }> = {
+      about: { nav: 'About', id: 'about-section' },
+      feature: { nav: 'Feature', id: 'features-section' },
+      pricing: { nav: 'Pricing', id: 'pricing-section' },
+      integration: { nav: 'Integration', id: 'integration-section' },
+      blog: { nav: 'Blog', id: 'blog-section' },
+    };
+    const match = map[initialSection];
+    if (match) {
+      setActiveNav(match.nav);
+      setTimeout(() => {
+        const el = document.getElementById(match.id);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    }
+  }, [initialSection]);
 
   useEffect(() => {
     let mounted = true;
@@ -198,11 +222,8 @@ const Landing = () => {
         <button
           type="button"
           onClick={() => scrollToSection('hero-section')}
-          className="flex items-center gap-2.5 group cursor-pointer"
+          className="flex items-center group cursor-pointer"
         >
-          <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-[#8b5cf6] to-[#5b21b6] flex items-center justify-center shadow-[0_0_16px_rgba(139,92,246,0.6),inset_0_1px_0_rgba(255,255,255,0.3)] group-hover:scale-105 transition-transform">
-            <CloverLogoGlyph className="w-4 h-4" />
-          </span>
           <span className="text-sm font-semibold tracking-tight text-white">VisionAI</span>
         </button>
 
@@ -219,9 +240,12 @@ const Landing = () => {
                 type="button"
                 onClick={() => {
                   setActiveNav(item);
-                  if (item === 'Feature') scrollToSection('features-section');
-                  else if (item === 'Home') scrollToSection('hero-section');
-                  else scrollToSection('preview-section');
+                  if (item === 'Home') scrollToSection('hero-section');
+                  else if (item === 'About') scrollToSection('about-section');
+                  else if (item === 'Feature') scrollToSection('features-section');
+                  else if (item === 'Pricing') scrollToSection('pricing-section');
+                  else if (item === 'Integration') scrollToSection('integration-section');
+                  else if (item === 'Blog') scrollToSection('blog-section');
                 }}
                 className={cn(
                   'rounded-full px-3.5 py-1.5 text-[11px] font-medium transition-all cursor-pointer',
@@ -236,20 +260,42 @@ const Landing = () => {
           })}
         </nav>
 
-        {/* Right Primary Button: View Dashboard */}
-        <button
-          type="button"
-          onClick={() => handleViewDashboard('/dashboard')}
-          className="rounded-full bg-gradient-to-r from-[#7c3aed] to-[#6d28d9] hover:brightness-110 text-white text-xs font-medium px-4 py-2 inline-flex items-center gap-1.5 shadow-[0_0_24px_rgba(124,58,237,0.6),inset_0_1px_0_rgba(255,255,255,0.28)] transition-all whitespace-nowrap cursor-pointer"
-        >
-          <span>View Dashboard</span>
-          <ArrowRight className="w-3.5 h-3.5" />
-        </button>
+        {/* Right Auth / Dashboard Buttons */}
+        <div className="flex items-center gap-2.5">
+          {isAuthenticated ? (
+            <button
+              type="button"
+              onClick={() => handleViewDashboard('/dashboard')}
+              className="rounded-full bg-gradient-to-r from-[#7c3aed] to-[#6d28d9] hover:brightness-110 text-white text-xs font-medium px-4 py-2 inline-flex items-center gap-1.5 shadow-[0_0_24px_rgba(124,58,237,0.6),inset_0_1px_0_rgba(255,255,255,0.28)] transition-all whitespace-nowrap cursor-pointer"
+            >
+              <span>View Dashboard</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => navigate('/auth')}
+                className="rounded-full border border-white/[0.14] bg-white/[0.04] hover:bg-white/[0.09] text-zinc-200 hover:text-white text-xs font-medium px-4 py-2 transition-all whitespace-nowrap cursor-pointer"
+              >
+                Login
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/auth')}
+                className="rounded-full bg-gradient-to-r from-[#7c3aed] to-[#6d28d9] hover:brightness-110 text-white text-xs font-medium px-4 py-2 inline-flex items-center gap-1.5 shadow-[0_0_24px_rgba(124,58,237,0.6),inset_0_1px_0_rgba(255,255,255,0.28)] transition-all whitespace-nowrap cursor-pointer"
+              >
+                <span>Get Started</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </>
+          )}
+        </div>
       </header>
 
       <main className="relative z-10">
         {/* Hero Section */}
-        <section id="hero-section" className="max-w-[920px] mx-auto px-4 sm:px-6 pt-12 sm:pt-16 text-center">
+        <section id="hero-section" className="max-w-[920px] mx-auto px-4 sm:px-6 pt-5 sm:pt-8 text-center">
           {/* Top Glass Pill Badge */}
           <div className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.18] bg-white/[0.08] backdrop-blur-md px-3.5 py-1 text-[11px] font-medium text-zinc-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]">
             {backendHealthy ? (
@@ -261,18 +307,18 @@ const Landing = () => {
           </div>
 
           {/* Hero Title */}
-          <h1 className="mt-5 text-3xl sm:text-5xl lg:text-[54px] font-semibold tracking-tight leading-[1.12] text-white">
+          <h1 className="mt-3.5 text-3xl sm:text-4xl lg:text-[46px] font-semibold tracking-tight leading-[1.12] text-white">
             <span className="block">Elevate Your Business Using</span>
             <span className="block">AI-Driven Automation</span>
           </h1>
 
           {/* Hero Subtitle */}
-          <p className="mt-4 text-xs sm:text-sm text-zinc-300/80 max-w-[460px] mx-auto leading-relaxed">
+          <p className="mt-3 text-xs sm:text-sm text-zinc-300/80 max-w-[460px] mx-auto leading-relaxed">
             An innovative software platform that simplifies your tasks, enhances efficiency, and helps your business grow seamlessly.
           </p>
 
           {/* Dual Pill CTA Buttons */}
-          <div className="mt-7 flex items-center justify-center gap-3 flex-wrap">
+          <div className="mt-5 flex items-center justify-center gap-3 flex-wrap">
             <button
               type="button"
               onClick={() => handleViewDashboard('/dashboard')}
@@ -283,7 +329,7 @@ const Landing = () => {
             </button>
             <button
               type="button"
-              onClick={() => scrollToSection('features-section')}
+              onClick={() => navigate('/auth')}
               className="rounded-full border border-white/[0.2] bg-white/[0.03] hover:bg-white/[0.08] text-white text-xs font-medium px-5 py-2.5 inline-flex items-center gap-2 backdrop-blur-md transition-all cursor-pointer"
             >
               <span>Book a Demo</span>
@@ -292,8 +338,8 @@ const Landing = () => {
           </div>
         </section>
 
-        {/* Embedded "My Dashboard" Showcase Window */}
-        <section id="preview-section" className="max-w-[960px] mx-auto px-4 sm:px-6 mt-12 sm:mt-14 relative">
+        {/* Embedded Real VisionAI Dashboard Showcase Window */}
+        <section id="preview-section" className="max-w-[960px] mx-auto px-4 sm:px-6 mt-7 sm:mt-8 relative">
           {/* Upper Violet Rim Backlight Behind Dashboard Frame */}
           <div
             className="pointer-events-none absolute -inset-x-6 -top-8 h-48 blur-3xl opacity-70"
@@ -313,10 +359,7 @@ const Landing = () => {
           >
             {/* Top Inner App Bar */}
             <div className="px-5 py-3.5 flex items-center justify-between gap-4 border-b border-white/[0.06]">
-              <div className="flex items-center gap-2">
-                <span className="w-6 h-6 rounded-md bg-gradient-to-br from-[#8b5cf6] to-[#5b21b6] flex items-center justify-center">
-                  <CloverLogoGlyph className="w-3.5 h-3.5" />
-                </span>
+              <div className="flex items-center">
                 <span className="text-xs font-semibold text-white">VisionAI</span>
               </div>
 
@@ -397,9 +440,9 @@ const Landing = () => {
                 {/* Left Column: My Dashboard + Filters + Revenue Flow Bar Chart */}
                 <div className="lg:col-span-7 space-y-4">
                   <div>
-                    <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">My Dashboard</h2>
+                    <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">VisionAI Overview</h2>
                     <div className="flex items-center gap-2 mt-3 flex-wrap">
-                      {(['All', 'Withdrawal', 'Savings', 'Deposit'] as DashboardFilterTab[]).map((tab) => (
+                      {(['All', 'SEO', 'Agentic', 'Gaps'] as DashboardFilterTab[]).map((tab) => (
                         <button
                           key={tab}
                           type="button"
@@ -417,28 +460,28 @@ const Landing = () => {
                     </div>
                   </div>
 
-                  {/* Revenue Flow Bar Chart Card */}
+                  {/* SEO & Performance Bar Chart Card */}
                   <div className="rounded-xl border border-white/[0.08] bg-[#0f081e]/75 p-4">
                     <div className="flex items-center justify-between mb-4">
-                      <span className="text-xs font-semibold text-white">Revenue Flow</span>
+                      <span className="text-xs font-semibold text-white">SEO &amp; Performance</span>
                       <button
                         type="button"
-                        onClick={() => handleViewDashboard('/pricing')}
+                        onClick={() => handleViewDashboard('/seo')}
                         className="text-[10px] text-zinc-400 hover:text-white inline-flex items-center gap-1 cursor-pointer"
                       >
                         View all <ArrowRight className="w-2.5 h-2.5" />
                       </button>
                     </div>
 
-                    <div className="flex items-end gap-3 h-40">
+                    <div className="flex items-end gap-3 h-28">
                       {/* Y-axis values */}
                       <div className="flex flex-col justify-between h-full text-[9px] text-zinc-500 pb-4 shrink-0">
-                        <span>3.0k$</span>
-                        <span>2.5k$</span>
-                        <span>2.0k$</span>
-                        <span>1.5k$</span>
-                        <span>1.0k$</span>
-                        <span>0.0$</span>
+                        <span>100</span>
+                        <span>80</span>
+                        <span>60</span>
+                        <span>40</span>
+                        <span>20</span>
+                        <span>0</span>
                       </div>
 
                       {/* Vertical Pill Bars */}
@@ -484,7 +527,7 @@ const Landing = () => {
                       style={{ background: 'radial-gradient(circle, rgba(139,92,246,0.55), transparent 70%)' }}
                     />
                     <div className="flex items-center justify-between mb-4 relative z-10">
-                      <span className="text-[11px] text-zinc-300 font-medium">Revenue Flow</span>
+                      <span className="text-[11px] text-zinc-300 font-medium">Overall SEO Score</span>
                       <button
                         type="button"
                         onClick={() => handleViewDashboard('/dashboard')}
@@ -494,22 +537,22 @@ const Landing = () => {
                       </button>
                     </div>
                     <div className="flex items-center justify-between relative z-10 mb-5">
-                      <span className="text-2xl font-bold text-white tabular-nums">$456000</span>
+                      <span className="text-2xl font-bold text-white tabular-nums">86 <span className="text-xs font-normal text-zinc-400">/ 100</span></span>
                       <Wifi className="w-4 h-4 text-zinc-300 rotate-90" />
                     </div>
                     <div className="text-[10px] text-zinc-300/75 font-mono relative z-10">
-                      <p>4500 3212 0202 1894</p>
-                      <p className="text-[9px] text-zinc-400">06/24</p>
+                      <p>Agentic AI: 84  •  Perf: 92</p>
+                      <p className="text-[9px] text-zinc-400">Live Crawl Ready</p>
                     </div>
                   </div>
 
-                  {/* Overlapping Transactions Box */}
+                  {/* Overlapping AI Insights Box */}
                   <div className="rounded-xl border border-white/[0.1] bg-[#0d071a]/85 p-4">
                     <div className="flex items-center justify-between mb-3">
-                      <span className="text-xs font-semibold text-white">Transactions</span>
+                      <span className="text-xs font-semibold text-white">AI Insights</span>
                       <button
                         type="button"
-                        onClick={() => handleViewDashboard('/reports')}
+                        onClick={() => handleViewDashboard('/insights')}
                         className="text-[10px] text-zinc-400 hover:text-white inline-flex items-center gap-1 cursor-pointer"
                       >
                         View all <ArrowRight className="w-2.5 h-2.5" />
@@ -518,11 +561,11 @@ const Landing = () => {
                     <div className="flex items-center justify-between text-xs text-zinc-300">
                       <div className="flex items-center gap-2.5">
                         <span className="w-7 h-7 rounded-full bg-gradient-to-br from-[#a855f7] to-[#4c1d95] border border-white/20 flex items-center justify-center text-[10px] font-bold">
-                          H
+                          AI
                         </span>
-                        <span className="text-zinc-300">@herislady</span>
+                        <span className="text-zinc-300">Deploy /llms.txt &amp; JSON-LD</span>
                       </div>
-                      <span className="text-zinc-300 font-medium tabular-nums">-$1400</span>
+                      <span className="text-emerald-400 font-medium">High</span>
                     </div>
                   </div>
                 </div>
@@ -531,36 +574,8 @@ const Landing = () => {
           </div>
         </section>
 
-        {/* Trusted Partner Logo Strip */}
-        <section className="max-w-[960px] mx-auto px-4 sm:px-6 pt-10 pb-16 text-center space-y-5">
-          <p className="text-[11px] font-medium text-zinc-400">Trusted by 10,000+ Teams Worldwide</p>
-          <div
-            className="flex items-center justify-center flex-wrap sm:flex-nowrap gap-8 sm:gap-11 text-zinc-300/90 text-sm font-semibold tracking-tight py-1"
-            style={{
-              maskImage: 'linear-gradient(to right, transparent 0%, black 14%, black 86%, transparent 100%)',
-              WebkitMaskImage:
-                'linear-gradient(to right, transparent 0%, black 14%, black 86%, transparent 100%)',
-            }}
-          >
-            <span className="inline-flex items-center gap-1.5 opacity-60">
-              <span className="w-4 h-4 rounded-full border-2 border-zinc-400 inline-block" /> Logoipsum
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-4 h-4 rounded-full bg-white text-[#05020c] text-[10px] font-black flex items-center justify-center">✦</span> Logoipsum
-            </span>
-            <span className="font-extrabold tracking-widest text-xs uppercase">IPSUM</span>
-            <span className="inline-flex items-center gap-1 font-medium text-xs sm:text-sm">
-              logo <span className="w-4 h-4 rounded-full border border-zinc-300 inline-flex items-center justify-center text-[9px]">⊕</span> ipsum
-            </span>
-            <span className="font-black tracking-tight text-sm">LOQO</span>
-            <span className="inline-flex items-center gap-1.5 opacity-60">
-              <span className="w-3.5 h-3.5 rounded-full border-2 border-zinc-300 inline-block" /> Logoips
-            </span>
-          </div>
-        </section>
-
         {/* Features Header & 5-Card Diagonal-Beam Grid */}
-        <section id="features-section" className="max-w-[960px] mx-auto px-4 sm:px-6 pb-20 space-y-10">
+        <section id="features-section" className="max-w-[960px] mx-auto px-4 sm:px-6 pt-14 pb-20 space-y-10">
           <div className="text-center space-y-3">
             {/* Horizontal Violet Streak Header Tag */}
             <div className="flex items-center justify-center gap-3 text-[11px] font-medium text-zinc-300">
@@ -803,9 +818,181 @@ const Landing = () => {
               onClick={() => handleViewDashboard('/dashboard')}
               className="rounded-full bg-gradient-to-r from-[#7c3aed] to-[#6d28d9] hover:brightness-110 text-white text-xs font-medium px-5 py-2.5 inline-flex items-center gap-2 shadow-[0_0_26px_rgba(124,58,237,0.6),inset_0_1px_0_rgba(255,255,255,0.28)] transition-all cursor-pointer"
             >
-              <span>Explore Features</span>
+              <span>{isAuthenticated ? 'View Dashboard' : 'Explore Features'}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
+          </div>
+        </section>
+
+        {/* About Section */}
+        <section id="about-section" className="max-w-[1060px] mx-auto px-4 sm:px-6 pt-20 pb-10 space-y-8">
+          <div className="text-center space-y-3">
+            <div className="flex items-center justify-center gap-3 text-[11px] font-medium text-zinc-300">
+              <span className="w-14 h-px bg-gradient-to-r from-transparent to-[#7c3aed]/70" />
+              <span>About VisionAI</span>
+              <span className="w-14 h-px bg-gradient-to-l from-transparent to-[#7c3aed]/70" />
+            </div>
+            <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-white">
+              One unified platform replacing{' '}
+              <span className="text-zinc-300 font-normal">5+ scattered intelligence tools.</span>
+            </h2>
+            <p className="text-xs sm:text-sm text-zinc-400 max-w-[600px] mx-auto leading-relaxed">
+              VisionAI combines live HTTP/DOM crawling, 7-pillar SEO scoring, Agentic AI readiness checks,
+              and Gemini-powered whitespace analysis so startups move faster than competitors.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {[
+              {
+                title: '100% Live Telemetry',
+                desc: 'Every SEO score, broken link, asset waterfall, and pricing tier is extracted from live websites and cached in SQL.',
+              },
+              {
+                title: 'Agentic AI Readiness',
+                desc: 'Audits /llms.txt, AI bot rules in robots.txt (GPTBot, ClaudeBot), JSON-LD schemas, and semantic landmarks.',
+              },
+              {
+                title: 'Audit-to-Code Prompts',
+                desc: 'Generates tailored developer AI prompts you can paste straight into Cursor, Antigravity, or Claude to ship fixes.',
+              },
+            ].map((item) => (
+              <div
+                key={item.title}
+                className="rounded-2xl border border-white/[0.1] bg-gradient-to-b from-[#110922] to-[#080412] p-6 relative overflow-hidden"
+              >
+                <DiagonalLightBeam />
+                <h3 className="text-sm font-semibold text-white mb-2 relative z-10">{item.title}</h3>
+                <p className="text-xs text-zinc-400 leading-relaxed relative z-10">{item.desc}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Pricing Section (Free) */}
+        <section id="pricing-section" className="max-w-[1060px] mx-auto px-4 sm:px-6 pt-16 pb-10 space-y-8">
+          <div className="text-center space-y-3">
+            <div className="flex items-center justify-center gap-3 text-[11px] font-medium text-zinc-300">
+              <span className="w-14 h-px bg-gradient-to-r from-transparent to-[#7c3aed]/70" />
+              <span>Pricing</span>
+              <span className="w-14 h-px bg-gradient-to-l from-transparent to-[#7c3aed]/70" />
+            </div>
+            <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-white">
+              Completely Free <span className="text-zinc-300 font-normal">for startups &amp; builders.</span>
+            </h2>
+          </div>
+          <div className="max-w-[460px] mx-auto rounded-2xl border border-[#7c3aed]/45 bg-gradient-to-b from-[#160b2c] to-[#090514] p-7 shadow-[0_0_40px_rgba(124,58,237,0.22)] relative overflow-hidden">
+            <DiagonalLightBeam />
+            <div className="flex items-center justify-between mb-3 relative z-10">
+              <span className="text-xs font-semibold text-[#d8b4fe]">Startup &amp; Hackathon Plan</span>
+              <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                FREE
+              </span>
+            </div>
+            <div className="flex items-baseline gap-2 mb-5 relative z-10">
+              <span className="text-4xl font-black text-white">$0</span>
+              <span className="text-xs text-zinc-400">/ forever</span>
+            </div>
+            <ul className="space-y-2.5 mb-6 text-xs text-zinc-300 relative z-10">
+              {[
+                'Track your own domain + up to 10 competitors',
+                'Unlimited cached & on-demand Vision Web Audits',
+                '7-Pillar SEO Advisor & Site Health monitoring',
+                'AI Gap Finder, Pricing Extractor & Product Discovery',
+                'Gemini AI Insights with copy-ready developer prompts',
+              ].map((feat) => (
+                <li key={feat} className="flex items-center gap-2">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span>{feat}</span>
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              onClick={() => handleViewDashboard('/dashboard')}
+              className="w-full rounded-full bg-gradient-to-r from-[#7c3aed] to-[#6d28d9] hover:brightness-110 text-white text-xs font-medium py-2.5 inline-flex items-center justify-center gap-1.5 shadow-[0_0_24px_rgba(124,58,237,0.55)] transition-all cursor-pointer relative z-10"
+            >
+              <span>{isAuthenticated ? 'View Dashboard' : 'Start Free Now'}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </section>
+
+        {/* Integration Section */}
+        <section id="integration-section" className="max-w-[1060px] mx-auto px-4 sm:px-6 pt-16 pb-10 space-y-8">
+          <div className="text-center space-y-3">
+            <div className="flex items-center justify-center gap-3 text-[11px] font-medium text-zinc-300">
+              <span className="w-14 h-px bg-gradient-to-r from-transparent to-[#7c3aed]/70" />
+              <span>Integration</span>
+              <span className="w-14 h-px bg-gradient-to-l from-transparent to-[#7c3aed]/70" />
+            </div>
+            <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-white">
+              Connected to <span className="text-zinc-300 font-normal">modern AI &amp; web stacks.</span>
+            </h2>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              { icon: Cpu, name: 'Google Gemini AI', desc: 'Multi-model fallback for gap analysis, pricing & dev prompts' },
+              { icon: Globe, name: 'Firecrawl & httpx', desc: 'JS-rendered scraping + async asset & broken link probing' },
+              { icon: Lock, name: 'Google OAuth & JWT', desc: 'Secure single sign-on and per-user data isolation' },
+              { icon: Database, name: 'PostgreSQL / SQLite', desc: 'Async SQLAlchemy persistence with full report caching' },
+            ].map((intg) => (
+              <div key={intg.name} className="rounded-2xl border border-white/[0.1] bg-gradient-to-b from-[#110922] to-[#080412] p-5">
+                <intg.icon className="w-4 h-4 text-[#c4b5fd] mb-3" />
+                <h3 className="text-xs font-semibold text-white mb-1">{intg.name}</h3>
+                <p className="text-[11px] text-zinc-400 leading-relaxed">{intg.desc}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Blog Section */}
+        <section id="blog-section" className="max-w-[1060px] mx-auto px-4 sm:px-6 pt-16 pb-20 space-y-8">
+          <div className="text-center space-y-3">
+            <div className="flex items-center justify-center gap-3 text-[11px] font-medium text-zinc-300">
+              <span className="w-14 h-px bg-gradient-to-r from-transparent to-[#7c3aed]/70" />
+              <span>Blog</span>
+              <span className="w-14 h-px bg-gradient-to-l from-transparent to-[#7c3aed]/70" />
+            </div>
+            <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-white">
+              Playbooks for <span className="text-zinc-300 font-normal">SEO, GEO &amp; growth.</span>
+            </h2>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {[
+              {
+                tag: 'Agentic AI',
+                title: 'Why /llms.txt & AI Bot Permissions Matter in 2026',
+                desc: 'How ChatGPT, Claude, and Perplexity discover your product — and how VisionAI scores Agentic Browsing readiness.',
+              },
+              {
+                tag: 'Engineering',
+                title: 'Turning Web Vitals Into Copy-Ready AI Prompts',
+                desc: 'Stop staring at generic warnings. Convert TTFB and blocking script telemetry into exact code fixes.',
+              },
+              {
+                tag: 'Strategy',
+                title: 'Finding Feature & Pricing Whitespace Against 10 Rivals',
+                desc: 'Extract competitor tiers and position your startup where incumbents are weakest.',
+              },
+            ].map((post) => (
+              <div key={post.title} className="rounded-2xl border border-white/[0.1] bg-gradient-to-b from-[#110922] to-[#080412] p-5 flex flex-col justify-between">
+                <div>
+                  <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-[#7c3aed]/20 text-[#d8b4fe] border border-[#7c3aed]/35">
+                    {post.tag}
+                  </span>
+                  <h3 className="text-sm font-semibold text-white mt-3 mb-1.5">{post.title}</h3>
+                  <p className="text-[11px] text-zinc-400 leading-relaxed">{post.desc}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleViewDashboard('/insights')}
+                  className="mt-4 inline-flex items-center gap-1 text-[11px] font-semibold text-[#c4b5fd] hover:text-white transition-colors cursor-pointer"
+                >
+                  <span>{isAuthenticated ? 'Open in AI Insights' : 'Try in VisionAI'}</span>
+                  <ArrowRight className="w-3 h-3" />
+                </button>
+              </div>
+            ))}
           </div>
         </section>
       </main>

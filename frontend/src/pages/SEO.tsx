@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { Progress } from '@/components/ui/progress';
 import { useSEOAdvisor } from '@/hooks/useSEOAdvisor';
 import { useCompetitors } from '@/hooks/useCompetitors';
+import ConfirmActionDialog from '@/components/ConfirmActionDialog';
 import { Tooltip, ResponsiveContainer, Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis } from 'recharts';
 
 type ScoreMetricTab = 'overall' | 'onPage' | 'technical' | 'content';
@@ -22,6 +23,7 @@ const SEO = () => {
   const [scoreTab, setScoreTab] = useState<ScoreMetricTab>('overall');
   const [breakdownTab, setBreakdownTab] = useState<BreakdownViewTab>('radar');
   const [hoveredCompId, setHoveredCompId] = useState<string | null>(null);
+  const [confirmRescanTarget, setConfirmRescanTarget] = useState<{ id: string; name: string } | null>(null);
 
   const totalCriticalIssues = (advisorData || []).reduce((acc, c) => acc + (c.critical_issues || 0), 0);
 
@@ -111,18 +113,22 @@ const SEO = () => {
                 type="button"
                 onClick={() => setExpandedId(isSelected ? null : comp.id)}
                 className={cn(
-                  "glass-card rounded-xl p-4 border text-left shadow-sm flex flex-col justify-between relative overflow-hidden transition-all duration-200 hover:border-[#8f6b97]/45 dark:hover:border-[#c8a8ce]/45",
+                  "glass-card rounded-xl p-4 border text-left shadow-sm flex flex-col justify-between relative overflow-hidden transition-all duration-200 hover:border-[#8f6b97]/45 dark:hover:border-[#c8a8ce]/45 cursor-pointer",
                   isSelected
-                    ? "border-[#7c5286] dark:border-[#c8a8ce]/60 ring-1 ring-[#7c5286]/25 dark:ring-[#c8a8ce]/25"
+                    ? "border-[#7c5286] dark:border-[#c8a8ce]/70 ring-2 ring-[#7c5286]/25 dark:ring-[#c8a8ce]/30 bg-[#c8a8ce]/5"
                     : "border-border"
                 )}
               >
-                {comp.scores.overall >= 90 && (
+                {comp.scores.overall >= 90 ? (
                   <div className="absolute top-3 right-3 flex items-center gap-1 text-[10px] font-bold text-primary">
                     <Target className="w-3 h-3" /> SEO Leader
                   </div>
-                )}
-                <div className="flex items-start gap-2.5 mb-3 min-w-0">
+                ) : isSelected ? (
+                  <span className="absolute top-3 right-3 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#c8a8ce]/20 text-[#6b4675] dark:text-[#dfc4e5]">
+                    Selected
+                  </span>
+                ) : null}
+                <div className="flex items-start gap-2.5 mb-3 min-w-0 pr-16">
                   <div
                     className={cn(
                       "w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs shrink-0",
@@ -140,15 +146,168 @@ const SEO = () => {
                   </span>
                 </div>
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className={cn("text-2xl sm:text-3xl font-black tabular-nums", getScoreColor(comp.scores.overall))}>
-                    {comp.scores.overall}
+                  <div>
+                    <span className={cn("text-2xl sm:text-3xl font-black tabular-nums", getScoreColor(comp.scores.overall))}>
+                      {comp.scores.overall}
+                    </span>
+                    <span className="text-[10px] font-medium text-muted-foreground ml-1">/ 100</span>
+                  </div>
+                  <span className="text-[10px] text-muted-foreground">
+                    {comp.pages_crawled ? `${comp.pages_crawled} pages` : comp.source === 'vision_report' ? 'Vision audit' : 'Not scanned'}
                   </span>
-                  <span className="text-[10px] font-medium text-muted-foreground">/ 100</span>
                 </div>
               </button>
             );
           })}
         </div>
+
+        {/* Immediate Selected Competitor Breakdown Panel (appears right below cards on click) */}
+        {selectedComp && (
+          <div className="glass-card rounded-2xl p-6 border border-[#8f6b97]/40 dark:border-[#c8a8ce]/35 animate-in fade-in slide-in-from-top-2 duration-200 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/60 pb-4">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <h3 className="text-lg font-bold text-foreground">{selectedComp.name}</h3>
+                  <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-secondary text-muted-foreground border border-border">
+                    {selectedComp.source === 'crawl'
+                      ? `Multi-Page Crawl • ${selectedComp.pages_crawled || 0} pages`
+                      : selectedComp.source === 'vision_report'
+                      ? 'Single-URL Vision Audit'
+                      : 'No Crawl Yet'}
+                  </span>
+                  <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 font-semibold">
+                    {selectedComp.total_issues || 0} Total Issues
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground mt-1 truncate">{selectedComp.url}</p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setConfirmRescanTarget({ id: selectedComp.id, name: selectedComp.name })}
+                  disabled={rescanCompetitor.isPending}
+                  className="gap-1.5 h-8 text-xs"
+                >
+                  <RefreshCw className={cn("w-3.5 h-3.5", rescanCompetitor.isPending && "animate-spin")} />
+                  Rescan Site
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setExpandedId(null)}
+                  className="h-8 w-8 p-0 text-muted-foreground"
+                  title="Close details"
+                >
+                  <X className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* On-Page */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                    <Gauge className="w-3.5 h-3.5 text-primary" /> On-Page SEO
+                  </h4>
+                  <span className={cn("text-sm font-bold", getScoreColor(selectedComp.scores.onPage))}>
+                    {selectedComp.scores.onPage}/100
+                  </span>
+                </div>
+                <div className="space-y-3">
+                  {selectedComp.details.onPage.checks.map((check, i) => (
+                    <div key={i} className="space-y-1">
+                      <div className="flex justify-between text-xs">
+                        <span className="text-muted-foreground">{check.label}</span>
+                        <span className={cn("font-bold", getScoreColor(check.score))}>{check.score}</span>
+                      </div>
+                      <Progress value={check.score} className="h-1.5" />
+                      {check.issue && (
+                        <p className="text-[11px] text-destructive flex items-center gap-1">
+                          <AlertCircle className="w-3 h-3 shrink-0" />
+                          {check.issue}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Technical */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                    <Search className="w-3.5 h-3.5 text-accent" /> Technical SEO
+                  </h4>
+                  <span className={cn("text-sm font-bold", getScoreColor(selectedComp.scores.technical))}>
+                    {selectedComp.scores.technical}/100
+                  </span>
+                </div>
+                <div className="space-y-3">
+                  {selectedComp.details.technical.checks.map((check, i) => (
+                    <div key={i} className="space-y-1">
+                      <div className="flex justify-between text-xs">
+                        <span className="text-muted-foreground">{check.label}</span>
+                        <span className={cn("font-bold", getScoreColor(check.score))}>{check.score}</span>
+                      </div>
+                      <Progress value={check.score} className="h-1.5" />
+                      {check.issue && (
+                        <p className="text-[11px] text-destructive flex items-center gap-1">
+                          <AlertCircle className="w-3 h-3 shrink-0" />
+                          {check.issue}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Content & Top Findings */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                    <TrendingUp className="w-3.5 h-3.5 text-success" /> Content &amp; Top Findings
+                  </h4>
+                  <span className={cn("text-sm font-bold", getScoreColor(selectedComp.scores.content))}>
+                    {selectedComp.scores.content}/100
+                  </span>
+                </div>
+                <div className="space-y-3">
+                  {selectedComp.details.content.checks.map((check, i) => (
+                    <div key={i} className="space-y-1">
+                      <div className="flex justify-between text-xs">
+                        <span className="text-muted-foreground">{check.label}</span>
+                        <span className={cn("font-bold", getScoreColor(check.score))}>{check.score}</span>
+                      </div>
+                      <Progress value={check.score} className="h-1.5" />
+                      {check.issue && (
+                        <p className="text-[11px] text-destructive flex items-center gap-1">
+                          <AlertCircle className="w-3 h-3 shrink-0" />
+                          {check.issue}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {selectedComp.suggestions && selectedComp.suggestions.length > 0 && (
+                  <div className="pt-2 space-y-1.5 border-t border-border/50">
+                    <p className="text-[10px] font-bold uppercase text-primary">Top Detected Issues</p>
+                    <ul className="space-y-1">
+                      {selectedComp.suggestions.slice(0, 3).map((sug, idx) => (
+                        <li key={idx} className="text-[11px] text-muted-foreground leading-snug">
+                          • {sug}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Top Section: Redesigned Graphs */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
@@ -686,7 +845,7 @@ const SEO = () => {
               className="px-0 h-auto text-primary text-xs mt-1"
               onClick={() => {
                 if (advisorData?.[0]?.id) {
-                  rescanCompetitor.mutate(advisorData[0].id);
+                  setConfirmRescanTarget({ id: advisorData[0].id, name: advisorData[0].name });
                 } else {
                   refetch();
                 }
@@ -697,6 +856,20 @@ const SEO = () => {
           </div>
         </div>
       </div>
+
+      <ConfirmActionDialog
+        open={!!confirmRescanTarget}
+        onOpenChange={(open) => !open && setConfirmRescanTarget(null)}
+        title="Rescan & Replace SEO Data?"
+        description={`Rescanning ${confirmRescanTarget?.name || 'this site'} will crawl live pages again using the updated SEO analyzer and replace existing cached scores and findings.`}
+        confirmLabel="Rescan & Replace"
+        onConfirm={() => {
+          if (confirmRescanTarget) {
+            rescanCompetitor.mutate(confirmRescanTarget.id);
+            setConfirmRescanTarget(null);
+          }
+        }}
+      />
     </AppLayout>
   );
 };
