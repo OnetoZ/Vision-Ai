@@ -60,7 +60,7 @@ const Dashboard = () => {
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
-              onClick={() => navigate('/')}
+              onClick={() => navigate('/dashboard')}
               className="helios-pill-tab helios-pill-tab-active px-5 py-2"
             >
               Overview
