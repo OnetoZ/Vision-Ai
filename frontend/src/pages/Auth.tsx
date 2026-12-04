@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { GoogleLogin } from '@react-oauth/google';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -12,18 +12,47 @@ import { fetchApi } from '@/lib/api';
 import { useAuthContext } from '@/lib/auth';
 import ThemeToggle from '@/components/ThemeToggle';
 
+const ALLOWED_REDIRECT_PREFIXES = [
+  '/dashboard',
+  '/competitors',
+  '/pricing',
+  '/content',
+  '/seo',
+  '/gap-finder',
+  '/products',
+  '/insights',
+  '/reports',
+  '/maintenance',
+  '/settings',
+];
+
+const getSafeRedirectPath = (rawNext: string | null): string => {
+  if (!rawNext) return '/dashboard';
+  const trimmed = rawNext.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes(':') || trimmed.includes('\\')) {
+    return '/dashboard';
+  }
+  const pathOnly = trimmed.split('?')[0];
+  return ALLOWED_REDIRECT_PREFIXES.some((prefix) => pathOnly === prefix || pathOnly.startsWith(`${prefix}/`))
+    ? trimmed
+    : '/dashboard';
+};
+
 const Auth = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const safeNextPath = getSafeRedirectPath(searchParams.get('next'));
+  const prefillEmail = searchParams.get('email')?.trim() || '';
   const { signIn } = useAuthContext();
   const [isLoading, setIsLoading] = useState(false);
 
   // Sign In state
-  const [signInEmail, setSignInEmail] = useState('');
+  const [signInEmail, setSignInEmail] = useState(prefillEmail);
   const [signInPassword, setSignInPassword] = useState('');
 
   // Sign Up state (Multi-step)
   const [step, setStep] = useState(1);
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(prefillEmail);
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [mobileNumber, setMobileNumber] = useState('');
@@ -63,7 +92,7 @@ const Auth = () => {
       if (response.access_token) {
         signIn(response.access_token, response.user);
         toast.success('Account created! Welcome to VisionAI.');
-        navigate('/');
+        navigate(safeNextPath);
       } else {
         toast.success(response.message || 'Registration successful. Your account is pending admin approval.');
         setEmail('');
@@ -90,7 +119,7 @@ const Auth = () => {
       if (response.access_token) {
         signIn(response.access_token, response.user);
         toast.success('Welcome back!');
-        navigate('/');
+        navigate(safeNextPath);
       }
     } catch (error: any) {
       toast.error(error.message || 'Authentication failed');
@@ -114,7 +143,7 @@ const Auth = () => {
 
       signIn(response.access_token, response.user);
       toast.success('Welcome back!');
-      navigate('/');
+      navigate(safeNextPath);
     } catch (error: any) {
       toast.error(error.message || 'Failed to sign in');
     } finally {

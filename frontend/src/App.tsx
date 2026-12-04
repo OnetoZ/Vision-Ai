@@ -10,6 +10,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { Loader2 } from "lucide-react";
 
+import Landing from "./pages/Landing";
 import Dashboard from "./pages/Dashboard";
 import Competitors from "./pages/Competitors";
 import Pricing from "./pages/Pricing";
@@ -50,7 +51,7 @@ const ProtectedRoute = ({ children, requireAdmin = false }: { children: React.Re
   }
 
   if (requireAdmin && !user?.is_admin) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/dashboard" replace />;
   }
 
   return <>{children}</>;
@@ -68,7 +69,7 @@ const PublicRoute = ({ children }: { children: React.ReactNode }) => {
   }
 
   if (isAuthenticated) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/dashboard" replace />;
   }
 
   return <>{children}</>;
@@ -84,8 +85,9 @@ const App = () => (
           <AuthProvider>
             <BrowserRouter>
               <Routes>
+                <Route path="/" element={<Landing />} />
                 <Route path="/auth" element={<PublicRoute><Auth /></PublicRoute>} />
-                <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+                <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
                 <Route path="/admin" element={<ProtectedRoute requireAdmin><AdminDashboard /></ProtectedRoute>} />
                 <Route path="/competitors" element={<ProtectedRoute><Competitors /></ProtectedRoute>} />
                 <Route path="/pricing" element={<ProtectedRoute><Pricing /></ProtectedRoute>} />

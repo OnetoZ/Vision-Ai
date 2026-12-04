@@ -20,7 +20,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
 
 const navItems = [
-  { icon: LayoutDashboard, label: 'Dashboard', path: '/' },
+  { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' },
   { icon: Users, label: 'Competitors', path: '/competitors' },
   { icon: Target, label: 'Gap Finder', path: '/gap-finder' },
   { icon: DollarSign, label: 'Pricing Analysis', path: '/pricing' },
@@ -44,26 +44,26 @@ const Sidebar = () => {
       )}
     >
       {/* Logo */}
-      <div className="flex items-center gap-3 px-5 pt-7 pb-5">
+      <Link to="/" title="View VisionAI Website" className="flex items-center gap-3 px-5 pt-7 pb-5 group">
         <div className={cn(
-          'w-7 h-7 rounded-md bg-zinc-100 dark:bg-[#18141e] border border-[#8f6b97]/35 dark:border-[#c8a8ce]/30 flex items-center justify-center shrink-0',
+          'w-7 h-7 rounded-md bg-zinc-100 dark:bg-[#18141e] border border-[#8f6b97]/35 dark:border-[#c8a8ce]/30 flex items-center justify-center shrink-0 transition-transform group-hover:scale-105',
           collapsed && 'mx-auto'
         )}>
           <span className="text-xs font-extrabold text-[#6b4675] dark:text-[#e4cce9]">V</span>
         </div>
         {!collapsed && (
-          <span className="text-base font-bold tracking-tight text-zinc-900 dark:text-white">
+          <span className="text-base font-bold tracking-tight text-zinc-900 dark:text-white group-hover:text-[#6b4675] dark:group-hover:text-[#dfc4e5] transition-colors">
             VisionAI
           </span>
         )}
-      </div>
+      </Link>
 
       {/* Navigation */}
       <nav className="flex-1 px-3 py-2 space-y-1 overflow-y-auto scrollbar-thin">
         {navItems.map((item) => {
           const isActive =
-            item.path === '/'
-              ? location.pathname === '/'
+            item.path === '/dashboard'
+              ? location.pathname === '/dashboard'
               : location.pathname.startsWith(item.path);
 
           return (
