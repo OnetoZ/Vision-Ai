@@ -15,4 +15,4 @@ class ContentSnapshot(Base):
     meta_description = Column(Text, nullable=True)
     content_hash = Column(String, nullable=True)
     word_count = Column(Integer, nullable=True)
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))

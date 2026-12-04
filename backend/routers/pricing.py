@@ -194,7 +194,7 @@ async def extract_real_pricing(
                 if not html or len(html) < 200:
                     continue
 
-                plans = extract_pricing_data(html)
+                plans = await asyncio.to_thread(extract_pricing_data, html)
                 for item in plans:
                     pname = (item.get("plan_name") or "").strip()
                     if not pname:
@@ -243,13 +243,22 @@ async def get_pricing(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    comp = (
+        await db.execute(select(Competitor).where(Competitor.id == competitor_id, Competitor.user_id == current_user.id))
+    ).scalar_one_or_none()
+    if not comp:
+        raise HTTPException(status_code=404, detail="Competitor not found")
+
     crawl_stmt = select(CrawlRun).where(CrawlRun.competitor_id == competitor_id).order_by(CrawlRun.created_at.desc()).limit(1)
     latest_crawl = (await db.execute(crawl_stmt)).scalar_one_or_none()
 
-    if not latest_crawl:
-        return {"pricing": None}
+    snapshot = None
+    if latest_crawl:
+        stmt = select(PricingSnapshot).where(PricingSnapshot.crawl_run_id == latest_crawl.id)
+        snapshot = (await db.execute(stmt)).scalar_one_or_none()
 
-    stmt = select(PricingSnapshot).where(PricingSnapshot.crawl_run_id == latest_crawl.id)
-    snapshot = (await db.execute(stmt)).scalar_one_or_none()
+    plans = (
+        await db.execute(select(PricingPlan).where(PricingPlan.competitor_id == competitor_id))
+    ).scalars().all()
 
-    return {"pricing": snapshot}
+    return {"pricing": snapshot, "plans": plans}

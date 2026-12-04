@@ -95,7 +95,7 @@ const Dashboard = () => {
               onSubmit={(e) => {
                 e.preventDefault();
                 if (searchQuery.trim()) {
-                  navigate('/competitors');
+                  navigate(`/competitors?q=${encodeURIComponent(searchQuery.trim())}`);
                 }
               }}
               className="relative flex-1 sm:w-64"

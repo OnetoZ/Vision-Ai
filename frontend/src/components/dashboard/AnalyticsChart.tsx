@@ -12,6 +12,7 @@ import {
 import { useMemo, useState } from 'react';
 import { useTheme } from 'next-themes';
 import { useSEOHistory, useSEOAdvisor } from '@/hooks/useSEOAdvisor';
+import { useCompetitors } from '@/hooks/useCompetitors';
 
 type ChartMode = 'all' | 'audit' | 'overall' | 'technical' | 'content';
 
@@ -48,13 +49,19 @@ const AnalyticsChart = ({ showOnlySelf }: { showOnlySelf?: boolean }) => {
   const isDark = resolvedTheme !== 'light';
   const { data: history = [], isLoading: historyLoading } = useSEOHistory();
   const { data: advisorData = [], isLoading: advisorLoading } = useSEOAdvisor();
+  const { competitors } = useCompetitors();
   const [mode, setMode] = useState<ChartMode>('all');
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
   const isLoading = historyLoading || advisorLoading;
 
   const chartData = useMemo(() => {
-    const mySEO = advisorData.find((c) => c.id) || advisorData[0];
+    const selfComp = competitors.find((c) => c.competitor_type === 'self');
+    const mySEO = (selfComp ? advisorData.find((c) => c.id === selfComp.id) : undefined) || advisorData[0];
+    const otherSites = advisorData.filter((c) => c.id !== mySEO?.id);
+    const peerAvg = otherSites.length > 0
+      ? Math.round(otherSites.reduce((acc, s) => acc + (s.scores?.overall ?? 0), 0) / otherSites.length)
+      : (mySEO?.scores?.overall ?? 0);
 
     // Extract real audit checks when available so even early accounts have rich multi-point wave telemetry
     const checkPoints: { name: string; fullLabel: string; myCompany: number; competitorsAvg: number }[] = [];
@@ -70,7 +77,7 @@ const AnalyticsChart = ({ showOnlySelf }: { showOnlySelf?: boolean }) => {
           name: shortName,
           fullLabel: chk.label,
           myCompany: chk.score ?? 0,
-          competitorsAvg: mySEO.scores?.overall ?? 50,
+          competitorsAvg: peerAvg,
         });
       });
     }
@@ -122,17 +129,17 @@ const AnalyticsChart = ({ showOnlySelf }: { showOnlySelf?: boolean }) => {
 
     if (historySeries.length < 3 && mySEO?.scores) {
       const scoreSeries = [
-        { name: 'On-Page', fullLabel: 'On-Page SEO Score', myCompany: mySEO.scores.onPage, competitorsAvg: 50 },
-        { name: 'Content', fullLabel: 'Content Quality Score', myCompany: mySEO.scores.content, competitorsAvg: 50 },
-        { name: 'Technical', fullLabel: 'Technical Health Score', myCompany: mySEO.scores.technical, competitorsAvg: 50 },
-        { name: 'Overall', fullLabel: 'Overall SEO Score', myCompany: mySEO.scores.overall, competitorsAvg: 50 },
+        { name: 'On-Page', fullLabel: 'On-Page SEO Score', myCompany: mySEO.scores.onPage, competitorsAvg: peerAvg },
+        { name: 'Content', fullLabel: 'Content Quality Score', myCompany: mySEO.scores.content, competitorsAvg: peerAvg },
+        { name: 'Technical', fullLabel: 'Technical Health Score', myCompany: mySEO.scores.technical, competitorsAvg: peerAvg },
+        { name: 'Overall', fullLabel: 'Overall SEO Score', myCompany: mySEO.scores.overall, competitorsAvg: peerAvg },
         ...historySeries,
       ];
       return scoreSeries;
     }
 
     return historySeries;
-  }, [history, advisorData, mode]);
+  }, [history, advisorData, competitors, mode]);
 
   const focalIdx = useMemo(() => {
     if (hoveredIdx !== null && chartData[hoveredIdx]) return hoveredIdx;

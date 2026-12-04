@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import Any, Dict, List
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -356,6 +356,12 @@ async def get_seo_scores(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    comp = (
+        await db.execute(select(Competitor).where(Competitor.id == competitor_id, Competitor.user_id == current_user.id))
+    ).scalar_one_or_none()
+    if not comp:
+        raise HTTPException(status_code=404, detail="Competitor not found")
+
     crawl_stmt = select(CrawlRun).where(CrawlRun.competitor_id == competitor_id).order_by(CrawlRun.created_at.desc()).limit(1)
     latest_crawl = (await db.execute(crawl_stmt)).scalar_one_or_none()
 
@@ -384,6 +390,12 @@ async def get_seo_findings(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    comp = (
+        await db.execute(select(Competitor).where(Competitor.id == competitor_id, Competitor.user_id == current_user.id))
+    ).scalar_one_or_none()
+    if not comp:
+        raise HTTPException(status_code=404, detail="Competitor not found")
+
     crawl_stmt = select(CrawlRun).where(CrawlRun.competitor_id == competitor_id).order_by(CrawlRun.created_at.desc()).limit(1)
     latest_crawl = (await db.execute(crawl_stmt)).scalar_one_or_none()
 

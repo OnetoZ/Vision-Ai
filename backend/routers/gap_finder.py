@@ -1,3 +1,4 @@
+import asyncio
 import json
 import uuid
 from typing import Any, Dict, List
@@ -175,7 +176,7 @@ Return ONLY a valid JSON object with two arrays:
 """
 
     try:
-        parsed, _ = generate_json_with_gemini(prompt, timeout=50)
+        parsed, _ = await asyncio.to_thread(generate_json_with_gemini, prompt, 50)
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"AI Gap Analysis failed: {exc}")
 

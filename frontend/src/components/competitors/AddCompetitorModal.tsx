@@ -32,6 +32,7 @@ const AddCompetitorModal = ({ children, open, onOpenChange }: AddCompetitorModal
     const [internalOpen, setInternalOpen] = useState(false);
     const [url, setUrl] = useState('');
     const [name, setName] = useState('');
+    const [industry, setIndustry] = useState('');
     const [type, setType] = useState<'direct' | 'indirect' | 'aspirational'>('direct');
 
     const isControlled = open !== undefined && onOpenChange !== undefined;
@@ -58,11 +59,12 @@ const AddCompetitorModal = ({ children, open, onOpenChange }: AddCompetitorModal
                 url,
                 name,
                 competitor_type: type,
-                industry: 'Web Agency',
+                industry: industry.trim() || 'General',
             });
 
             setUrl('');
             setName('');
+            setIndustry('');
             toast.success("Competitor added successfully!");
             setOpen(false);
         } catch (error: unknown) {
@@ -114,6 +116,16 @@ const AddCompetitorModal = ({ children, open, onOpenChange }: AddCompetitorModal
                                     required
                                 />
                             </div>
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="industry">Industry (optional)</Label>
+                            <Input
+                                id="industry"
+                                placeholder="e.g., SaaS, FinTech, E-commerce"
+                                value={industry}
+                                onChange={(e) => setIndustry(e.target.value)}
+                                className="bg-background/50"
+                            />
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="type">Competitor Type</Label>

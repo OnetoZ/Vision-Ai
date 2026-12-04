@@ -2,7 +2,7 @@ import { Package, Plus, Minus, RefreshCw, ArrowRight, Calendar, Globe, Box, Tag 
 import AppLayout from '@/components/layout/AppLayout';
 import Header from '@/components/layout/Header';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { cn, getHostname } from '@/lib/utils';
 import { useCompetitors } from '@/hooks/useCompetitors';
 import { useProducts } from '@/hooks/useProducts';
 import {
@@ -83,7 +83,7 @@ const Products = () => {
                   <div className="flex items-center gap-3">
                     <div className="w-8 h-8 rounded-lg bg-secondary flex items-center justify-center overflow-hidden">
                       <img
-                        src={`https://s2.googleusercontent.com/s2/favicons?domain=${new URL(competitor.url).hostname}&sz=64`}
+                        src={`https://s2.googleusercontent.com/s2/favicons?domain=${getHostname(competitor.url)}&sz=64`}
                         alt={competitor.name}
                         className="w-full h-full object-cover"
                         onError={(e) => {

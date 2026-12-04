@@ -1,10 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
-from pydantic import BaseModel
+from sqlalchemy import select, delete
 
 from database import get_db
 from models.user import User
+from models.competitor import Competitor
+from models.insight import AIInsight
+from models.vision_report import VisionReport
 from schemas.auth import UserResponse
 from auth import get_current_user
 
@@ -45,25 +47,9 @@ async def approve_user(
     
     return {"success": True, "message": "User approved successfully"}
 
-from sqlalchemy import delete
-from models.competitor import Competitor
-
-@router.delete("/users/{user_id}")
-async def delete_user(
-    user_id: str,
-    db: AsyncSession = Depends(get_db),
-    admin_user: User = Depends(require_admin)
-):
-    stmt = select(User).where(User.id == user_id)
-    result = await db.execute(stmt)
-    user = result.scalar_one_or_none()
-    
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-
-    # Delete associated competitors first
+    await db.execute(delete(AIInsight).where(AIInsight.user_id == user_id))
+    await db.execute(delete(VisionReport).where(VisionReport.user_id == user_id))
     await db.execute(delete(Competitor).where(Competitor.user_id == user_id))
-    # Then delete user
     await db.execute(delete(User).where(User.id == user_id))
     await db.commit()
     

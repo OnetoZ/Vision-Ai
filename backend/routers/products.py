@@ -149,10 +149,12 @@ async def extract_real_products(
         raise HTTPException(status_code=400, detail="Add at least one website in Competitors first.")
 
     extracted_total = 0
-    async with httpx.AsyncClient(timeout=12.0, follow_redirects=True, verify=False) as client:
+    import asyncio
+    async with httpx.AsyncClient(timeout=12.0, follow_redirects=True) as client:
         for comp in competitors:
             base = comp.url.rstrip("/")
             combined_text = ""
+            collected_schema_products = []
 
             # Check crawled pages in DB first
             db_pages = (
@@ -171,16 +173,7 @@ async def extract_real_products(
                         schema_prods = extract_product_data(soup, resp.text)
                         for sp in schema_prods:
                             if sp.get("name"):
-                                db.add(Product(
-                                    competitor_id=comp.id,
-                                    name=sp["name"],
-                                    category="Schema.org Product",
-                                    price=sp.get("price"),
-                                    currency=sp.get("currency"),
-                                    availability=sp.get("availability"),
-                                    source_url=target,
-                                ))
-                                extracted_total += 1
+                                collected_schema_products.append((sp, target))
                         for noisy in soup(["script", "style", "noscript", "svg"]):
                             noisy.extract()
                         combined_text += f"LIVE PAGE ({target}):\n{soup.get_text(' ', strip=True)[:6000]}\n\n"
@@ -190,11 +183,30 @@ async def extract_real_products(
             if not combined_text.strip():
                 continue
 
-            intel = extract_company_intelligence(combined_text, comp.url)
+            intel = await asyncio.to_thread(extract_company_intelligence, combined_text, comp.url)
+            if not intel and not collected_schema_products:
+                continue
+
+            # Replace old products/services/solutions for this competitor BEFORE inserting new ones
+            await db.execute(delete(Product).where(Product.competitor_id == comp.id))
+            await db.execute(delete(Service).where(Service.competitor_id == comp.id))
+            await db.execute(delete(Solution).where(Solution.competitor_id == comp.id))
+
+            for sp, target in collected_schema_products:
+                db.add(Product(
+                    competitor_id=comp.id,
+                    name=sp["name"],
+                    category="Schema.org Product",
+                    price=sp.get("price"),
+                    currency=sp.get("currency"),
+                    availability=sp.get("availability"),
+                    source_url=target,
+                ))
+                extracted_total += 1
+
             if not intel:
                 continue
 
-            # Replace old products/services/solutions for this competitor with fresh real extractions
             if intel.get("brand_name") or intel.get("description"):
                 await db.execute(delete(CompanyProfile).where(CompanyProfile.competitor_id == comp.id))
                 db.add(CompanyProfile(
@@ -216,10 +228,6 @@ async def extract_real_products(
                     business_categories=intel.get("business_categories", []),
                     source_url=comp.url,
                 ))
-
-            await db.execute(delete(Product).where(Product.competitor_id == comp.id))
-            await db.execute(delete(Service).where(Service.competitor_id == comp.id))
-            await db.execute(delete(Solution).where(Solution.competitor_id == comp.id))
 
             for prod in intel.get("products", []):
                 if prod.get("name"):

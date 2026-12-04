@@ -18,4 +18,4 @@ class User(Base):
     target_audience = Column(String, nullable=True)
     is_admin = Column(Boolean, default=False)
     is_approved = Column(Boolean, default=False)
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))

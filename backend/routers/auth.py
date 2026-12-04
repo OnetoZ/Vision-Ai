@@ -1,3 +1,4 @@
+import asyncio
 import uuid
 import os
 from datetime import datetime, timezone, timedelta
@@ -26,7 +27,18 @@ def get_db_factory():
     return async_session()
 
 
+def _is_admin_email(email: str) -> bool:
+    settings = get_settings()
+    configured = (settings.ADMIN_EMAIL or "").strip().lower()
+    if configured:
+        return email.strip().lower() == configured
+    return email.strip().lower() == "onetoztechnologies@gmail.com"
+
+
 async def ensure_self_competitor(user: User, db: AsyncSession, background_tasks: BackgroundTasks):
+    if not (user.website_url or "").strip():
+        return
+
     stmt = select(Competitor).where(Competitor.user_id == user.id, Competitor.competitor_type == "self")
     res = await db.execute(stmt)
     existing_comp = res.scalar_one_or_none()
@@ -77,7 +89,9 @@ async def ensure_self_competitor(user: User, db: AsyncSession, background_tasks:
         return
 
     brand_name = user.brand_name or user.full_name or "My Company"
-    website_url = user.website_url or f"https://{brand_name.lower().replace(' ', '')}.com"
+    website_url = user.website_url.strip()
+    if not website_url.startswith(("http://", "https://")):
+        website_url = f"https://{website_url}"
     
     new_comp = Competitor(
         user_id=user.id,
@@ -111,8 +125,10 @@ async def register(request: RegisterRequest, background_tasks: BackgroundTasks, 
     if result.scalar_one_or_none():
         raise HTTPException(status_code=400, detail="Email already registered")
 
-    is_admin_user = request.email.lower() == "onetoztechnologies@gmail.com"
-    
+    settings = get_settings()
+    is_admin_user = _is_admin_email(request.email)
+    is_approved_user = is_admin_user or not settings.REQUIRE_ADMIN_APPROVAL
+
     new_user = User(
         email=request.email,
         password_hash=hash_password(request.password),
@@ -123,7 +139,7 @@ async def register(request: RegisterRequest, background_tasks: BackgroundTasks, 
         industry=request.industry,
         target_audience=request.target_audience,
         is_admin=is_admin_user,
-        is_approved=is_admin_user, # Only auto-approve admin
+        is_approved=is_approved_user,
     )
     db.add(new_user)
     try:
@@ -146,25 +162,8 @@ async def login(request: LoginRequest, background_tasks: BackgroundTasks, db: As
     result = await db.execute(stmt)
     user = result.scalar_one_or_none()
 
-    is_admin_user = request.email.lower() == "onetoztechnologies@gmail.com"
-
-    if not user:
-        if is_admin_user:
-            user = User(
-                email=request.email,
-                password_hash=hash_password(request.password),
-                full_name=request.email.split('@')[0],
-                is_admin=True,
-                is_approved=True,
-            )
-            db.add(user)
-            await db.commit()
-            await db.refresh(user)
-        else:
-            raise HTTPException(status_code=401, detail="Account does not exist. Please sign up.")
-    else:
-        if not verify_password(request.password, user.password_hash):
-            raise HTTPException(status_code=401, detail="Incorrect email or password")
+    if not user or not verify_password(request.password, user.password_hash):
+        raise HTTPException(status_code=401, detail="Incorrect email or password")
 
     await ensure_self_competitor(user, db, background_tasks)
     token = create_access_token(user.id, user.email)
@@ -176,11 +175,12 @@ async def google_login(request: GoogleLoginRequest, background_tasks: Background
     settings = get_settings()
     client_id = settings.VITE_GOOGLE_CLIENT_ID
     try:
-        idinfo = id_token.verify_oauth2_token(
-            request.credential, 
-            google_requests.Request(), 
-            client_id, 
-            clock_skew_in_seconds=10
+        idinfo = await asyncio.to_thread(
+            id_token.verify_oauth2_token,
+            request.credential,
+            google_requests.Request(),
+            client_id,
+            clock_skew_in_seconds=10,
         )
         email = idinfo['email']
         name = idinfo.get('name', '')
@@ -191,22 +191,18 @@ async def google_login(request: GoogleLoginRequest, background_tasks: Background
     result = await db.execute(stmt)
     user = result.scalar_one_or_none()
 
-    is_admin_user = email.lower() == "onetoztechnologies@gmail.com"
-
     if not user:
-        if is_admin_user:
-            user = User(
-                email=email,
-                password_hash=hash_password(os.urandom(16).hex()),
-                full_name=name,
-                is_admin=True,
-                is_approved=True,
-            )
-            db.add(user)
-            await db.commit()
-            await db.refresh(user)
-        else:
-            raise HTTPException(status_code=400, detail="Please use the Sign Up tab to provide your company details first.")
+        is_admin_user = _is_admin_email(email)
+        user = User(
+            email=email,
+            password_hash=hash_password(os.urandom(16).hex()),
+            full_name=name,
+            is_admin=is_admin_user,
+            is_approved=is_admin_user or not settings.REQUIRE_ADMIN_APPROVAL,
+        )
+        db.add(user)
+        await db.commit()
+        await db.refresh(user)
 
     await ensure_self_competitor(user, db, background_tasks)
     token = create_access_token(user.id, user.email)

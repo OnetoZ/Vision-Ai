@@ -1,79 +1,64 @@
-# Vision-Ai 
-### AI-Powered Competitive Intelligence Platform 🚀
+# Vision AI
+### AI-Powered Competitive Intelligence, Live Web Audits & Agentic Readiness Platform
 
 > **See competitors clearly. Act faster. Win smarter.**
 
----
-
-## 🧠 What is Vision AI?
-Vision AI is a **unified competitive intelligence tool** that helps startups and businesses understand:
-- 🔍 *Why competitors are winning*
-- 📉 *Where you are lagging*
-- ⚡ *How to outperform them — fast*
-
-No more checking 10 websites and 5 tools manually.
+Vision AI unifies live multi-page crawling, technical Web Vitals & asset waterfall inspection, Agentic Browsing readiness scoring (`/llms.txt`, AI bot rules, JSON-LD), pricing & product extraction, SEO/GEO keyword strategy, and Gemini-powered whitespace gap analysis into a single dashboard.
 
 ---
 
-## ❌ Problem
-Companies struggle to:
-- Track competitor pricing 💰
-- Analyze SEO performance 📊
-- Monitor content & product updates 📝
-- Identify strategic gaps 🕳️
+## Tech Stack
 
-Everything is **scattered, slow, and expensive**.
+- **Frontend:** React 18, TypeScript, Vite, Tailwind CSS, shadcn/ui, TanStack Query, Recharts, Google OAuth (`@react-oauth/google`)
+- **Backend:** FastAPI (async), SQLAlchemy 2.0 (async), SQLite (`aiosqlite` for local dev) / PostgreSQL (`asyncpg` for production), `bcrypt`, `python-jose` JWT
+- **Crawling & Extraction:** `httpx`, BeautifulSoup4 + `lxml`, `trafilatura`, `sitemap.xml` & `robots.txt` parsers, Firecrawl (optional JS rendering)
+- **AI Engine:** Google Gemini (`google-generativeai`) with automatic multi-model fallback
 
 ---
 
-## ✅ Solution
-**Vision AI brings everything into one dashboard**:
-- Competitor tracking
-- SEO & content analysis
-- Pricing intelligence
-- AI-powered gap detection
-- Downloadable reports
+## Core Modules
+
+- **Dashboard (`/`)** — Overall SEO score, KPI metrics, performance comparison wave chart, and real-time activity feed
+- **Competitors (`/competitors`)** — Track your own brand + up to 10 competitors (`direct`, `indirect`, `aspirational`) with background crawling
+- **Gap Finder (`/gap-finder`)** — AI-detected feature whitespace, pricing/packaging gaps, and high-impact quick wins
+- **Pricing Analysis (`/pricing`)** — Tiered pricing extraction, billing & feature comparison, and JSON export
+- **Content Tracker (`/content`)** — Automatic route discovery (`sitemap.xml`, Firecrawl, SPA bundles) with HTTP status and word counts
+- **SEO Insights (`/seo`)** — 7-pillar SEO scoring (`on_page`, `technical`, `content`, `crawlability`, `internal_linking`, `structured_data`, `performance`)
+- **Products (`/products`)** — Schema.org + Gemini extraction of competitor products, services, and solutions
+- **AI Insights (`/insights`)** — Actionable growth recommendations with copy-ready developer AI prompts and SEO/GEO keyword clusters
+- **Vision Reports (`/reports`)** — Live HTTP audit for Performance, Accessibility, Best Practices, SEO & **Agentic Browsing**, plus asset waterfall & broken link checker
+- **Site Health (`/maintenance`)** — Consolidated broken links, security headers, and crawl health diagnostics
+- **Admin Portal (`/admin`)** — User management and approval dashboard
 
 ---
 
-## 🧩 Core Features
-- 📊 **Dashboard** – Complete competitor overview  
-- 🏷️ **Competitor Manager** – Direct / Indirect / Aspirational  
-- 💰 **Price Monitor** – Entry, Mid & Premium tiers  
-- 📝 **Content Tracker** – Blogs, pages, frequency  
-- 📈 **SEO Advisor** – On-page & Technical scores  
-- 🧠 **Gap Finder (AI)** – Find where you can win  
-- 🔔 **Product Watcher** – Alerts on changes  
-- 📄 **Reports** – Download & share insights  
+## Quick Start (Local Development)
 
-(Max: **10 competitors per project**)
+1. **Backend**
+   ```bash
+   cd backend
+   cp .env.example .env   # Add your GOOGLE_API_KEY
+   ./run_backend.sh       # Starts FastAPI on http://127.0.0.1:8000
+   ```
 
----
+2. **Frontend**
+   ```bash
+   cd frontend
+   cp .env.example .env
+   npm install
+   npm run dev            # Starts Vite on http://localhost:5173
+   ```
 
-## 🎯 Target Users
-- Startup founders 🚀  
-- Marketing & growth teams 📣  
-- SEO managers 🔍  
-- E-commerce brands 🛒  
-
----
-
-## 🛠️ Tech Stack (Planned)
-- **Frontend:** React / Next.js ⚛️  
-- **Backend:** Node.js / FastAPI 🧩  
-- **Database:** PostgreSQL 🐘  
-- **AI:** LLM-based analysis 🤖  
+Or run both from the repository root:
+```bash
+./start_all.sh
+```
 
 ---
 
-## 💡 Vision
-Vision AI aims to make **enterprise-level competitive intelligence accessible to startups** — simple, actionable, and affordable.
+## Full Documentation & Production Deployment
 
----
-
-## 📌 Status
-🛠️ **In active development (MVP phase)**
-
----
-
-🔥 Built to help teams **move faster than competitors**, not just watch them.
+See [DOCUMENTATION.md](./DOCUMENTATION.md) for:
+- Complete file-by-file module & database schema reference
+- Key differentiators vs. traditional SEO & competitor tools
+- Vercel (Frontend) + Railway/Render + PostgreSQL (Backend) production deployment checklist

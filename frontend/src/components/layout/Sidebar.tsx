@@ -15,6 +15,7 @@ import {
   Target,
   LogOut,
   Shield,
+  Activity,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
@@ -29,6 +30,7 @@ const navItems = [
   { icon: Package, label: 'Products', path: '/products' },
   { icon: Lightbulb, label: 'AI Insights', path: '/insights' },
   { icon: FileBarChart, label: 'Reports', path: '/reports' },
+  { icon: Activity, label: 'Site Health', path: '/maintenance' },
 ];
 
 const Sidebar = () => {
@@ -98,7 +100,7 @@ const Sidebar = () => {
           {!collapsed && <span>Settings</span>}
         </Link>
 
-        {user?.email?.includes('admin') && (
+        {user?.is_admin && (
           <Link
             to="/admin"
             className={cn(

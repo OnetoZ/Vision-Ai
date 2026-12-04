@@ -17,4 +17,4 @@ class CompetitorGap(Base):
     severity = Column(String, default="medium")
     impact_score = Column(Integer, default=50)
     status = Column(String, default="open")  # open/in_progress/resolved/ignored
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))

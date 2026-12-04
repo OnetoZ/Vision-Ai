@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { fetchApi } from '@/lib/api';
+import AppLayout from '@/components/layout/AppLayout';
+import Header from '@/components/layout/Header';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -54,18 +56,18 @@ const AdminDashboard = () => {
   };
 
   if (isLoading) {
-    return <div className="p-8">Loading users...</div>;
+    return (
+      <AppLayout>
+        <Header title="Admin Portal" subtitle="Manage user registrations and approvals" />
+        <div className="p-8 text-muted-foreground">Loading users...</div>
+      </AppLayout>
+    );
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Admin Portal</h1>
-          <p className="text-muted-foreground mt-2">Manage user registrations and approvals.</p>
-        </div>
-      </div>
-
+    <AppLayout>
+      <Header title="Admin Portal" subtitle="Manage user registrations and approvals" />
+      <div className="p-6 space-y-6">
       <div className="grid gap-6">
         <Card className="glass-card border-border/50">
           <CardHeader>
@@ -161,7 +163,8 @@ const AdminDashboard = () => {
           </CardContent>
         </Card>
       </div>
-    </div>
+      </div>
+    </AppLayout>
   );
 };
 

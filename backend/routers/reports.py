@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth import get_current_user
 from config import get_settings
+from crawler.url_utils import is_valid_url
 from database import get_db
 from models.competitor import Competitor
 from models.user import User
@@ -48,8 +49,8 @@ async def analyze_vision_audit(
 
     parsed = urlparse(clean_url)
     domain = (parsed.hostname or "").replace("www.", "")
-    if not domain or "." not in domain:
-        raise HTTPException(status_code=422, detail=f"Invalid domain URL: {clean_url}")
+    if not domain or "." not in domain or not await asyncio.to_thread(is_valid_url, clean_url):
+        raise HTTPException(status_code=422, detail=f"Invalid or unreachable domain URL: {clean_url}")
 
     now_iso = datetime.now(timezone.utc).isoformat()
     origin = f"{parsed.scheme}://{parsed.netloc}"
@@ -61,7 +62,7 @@ async def analyze_vision_audit(
     )
 
     try:
-        async with httpx.AsyncClient(timeout=20.0, follow_redirects=True, verify=False) as client:
+        async with httpx.AsyncClient(timeout=20.0, follow_redirects=True) as client:
             resp = None
             t0 = time.time()
             for attempt in range(2):
@@ -190,7 +191,7 @@ async def analyze_vision_audit(
     scripts = soup.find_all("script")
     script_count = len(scripts)
     external_scripts = [s.get("src") for s in scripts if s.get("src")]
-    blocking_scripts = [s for s in scripts if s.get("src") and not s.get("defer") and not s.get("async") and (s.get("type") or "") != "module"]
+    blocking_scripts = [s for s in scripts if s.get("src") and not s.has_attr("defer") and not s.has_attr("async") and (s.get("type") or "").lower() != "module"]
 
     stylesheets = soup.find_all("link", attrs={"rel": re.compile(r"stylesheet", re.I)})
     css_count = len(stylesheets)
@@ -682,7 +683,7 @@ async def analyze_vision_audit(
         "ai_bots_blocked": ai_bots_blocked,
         "canonical_url": canonical_url,
         "blocking_scripts_count": len(blocking_scripts),
-        "blocking_scripts": blocking_scripts[:10],
+        "blocking_scripts": [s.get("src") for s in blocking_scripts[:10] if s.get("src")],
         "unlabeled_buttons": unlabeled_buttons,
         "images_total": img_count,
         "images_missing_alt": img_count - img_alt_count,

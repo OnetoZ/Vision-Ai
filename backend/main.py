@@ -1,4 +1,3 @@
-import asyncio
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -21,10 +20,12 @@ app = FastAPI(
 )
 
 # CORS configuration
+cors_origins = [o.strip() for o in settings.CORS_ORIGINS.split(",") if o.strip()] if settings.CORS_ORIGINS else ["*"]
+allow_all = "*" in cors_origins
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # In production, specify exact origin like http://localhost:8080
-    allow_credentials=True,
+    allow_origins=["*"] if allow_all else cors_origins,
+    allow_credentials=not allow_all,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -42,6 +43,11 @@ app.include_router(products.router, prefix="/api")
 app.include_router(gap_finder.router, prefix="/api")
 app.include_router(maintenance.router, prefix="/api")
 app.include_router(reports.router, prefix="/api")
+
+@app.get("/")
+async def root():
+    return {"name": "Vision AI API", "status": "ok", "docs": "/docs"}
+
 
 @app.get("/api/health")
 async def health_check():

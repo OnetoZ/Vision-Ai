@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Plus, Search, Filter, MoreVertical, ExternalLink, Clock, Activity, Trash2, RefreshCw, Loader2, Globe, Pencil } from 'lucide-react';
 import AppLayout from '@/components/layout/AppLayout';
 import Header from '@/components/layout/Header';
@@ -26,7 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { cn } from '@/lib/utils';
+import { cn, getHostname } from '@/lib/utils';
 import { useCompetitors, Competitor } from '@/hooks/useCompetitors';
 import { formatDistanceToNow } from 'date-fns';
 import AddCompetitorModal from '@/components/competitors/AddCompetitorModal';
@@ -43,7 +44,13 @@ const formatLastScanned = (timeStr?: string | null) => {
 };
 
 const Competitors = () => {
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchParams] = useSearchParams();
+  const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') || '');
+
+  useEffect(() => {
+    const q = searchParams.get('q');
+    if (q !== null) setSearchQuery(q);
+  }, [searchParams]);
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [editingComp, setEditingComp] = useState<Competitor | null>(null);
   const [editName, setEditName] = useState('');
@@ -170,7 +177,7 @@ const Competitors = () => {
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="w-12 h-12 rounded-xl bg-secondary/90 border border-zinc-200 dark:border-white/[0.08] flex items-center justify-center text-2xl overflow-hidden shrink-0">
                         <img
-                          src={`https://s2.googleusercontent.com/s2/favicons?domain=${new URL(competitor.url).hostname}&sz=128`}
+                          src={`https://s2.googleusercontent.com/s2/favicons?domain=${getHostname(competitor.url)}&sz=128`}
                           alt=""
                           className="w-full h-full object-cover"
                           onError={(e) => {
@@ -199,7 +206,7 @@ const Competitors = () => {
                           rel="noopener noreferrer"
                           className="text-xs text-muted-foreground hover:text-[#6b4675] dark:hover:text-[#dfc4e5] flex items-center gap-1"
                         >
-                          {new URL(competitor.url).hostname}
+                          {getHostname(competitor.url)}
                           <ExternalLink className="w-3 h-3" />
                         </a>
                       </div>

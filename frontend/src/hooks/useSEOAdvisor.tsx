@@ -45,7 +45,9 @@ export const useSEOAdvisor = (competitorId?: string) => {
       try {
         const url = competitorId ? `/seo/scores/${competitorId}` : '/seo/overview';
         const response = await fetchApi(url);
-        return response.seo_data || [];
+        if (response?.seo_data) return response.seo_data;
+        if (response?.latest) return [response.latest];
+        return [];
       } catch {
         return [];
       }

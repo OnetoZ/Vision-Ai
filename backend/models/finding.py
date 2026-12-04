@@ -16,4 +16,4 @@ class SEOFinding(Base):
     severity = Column(String, nullable=False)  # critical/high/medium/low/info
     description = Column(Text, nullable=False)
     points_lost = Column(Float, default=0)
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))

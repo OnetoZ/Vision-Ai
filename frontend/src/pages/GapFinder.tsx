@@ -279,11 +279,10 @@ const GapFinder = () => {
                       <BarChart className="w-4 h-4 text-amber-500 dark:text-amber-400" />
                       <h2 className="text-base font-semibold text-zinc-900 dark:text-white">Pricing &amp; Packaging Gaps</h2>
                     </div>
-                  ) : (
                     <div className="grid grid-cols-1 gap-3">
-                      {quickWinGaps.map((gap, idx) => (
+                      {pricingGaps.map((gap, idx) => (
                         <GeneralGapCard
-                          key={`qw-${idx}`}
+                          key={`pricing-${idx}`}
                           gap={gap}
                           getPriorityInfo={getPriorityInfo}
                           getImpactColor={getImpactColor}

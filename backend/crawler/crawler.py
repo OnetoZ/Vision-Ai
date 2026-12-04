@@ -54,6 +54,13 @@ async def run_crawl(competitor_id: str, crawl_run_id: str, db_factory) -> None:
                 return
 
             base_url = format_url(competitor.url)
+            if not await asyncio.to_thread(is_valid_url, base_url):
+                crawl_run.status = "failed"
+                crawl_run.error_message = f"Invalid or blocked URL: {base_url}"
+                crawl_run.completed_at = datetime.now(timezone.utc)
+                competitor.status = "error"
+                await db.commit()
+                return
 
             # Create fetcher and client
             fetcher = Fetcher(delay=0.3)
@@ -236,17 +243,15 @@ async def run_crawl(competitor_id: str, crawl_run_id: str, db_factory) -> None:
             for p in pages_data:
                 full_html += f"Page URL: {p['url']}\n{p.get('content', {}).get('main_text', '')}\n\n"
 
-            # 1. Core Company Intelligence (replace existing profile on rescan)
-            from sqlalchemy import select, delete
+            from sqlalchemy import delete
             from models.company_profile import CompanyProfile
             from models.product import Product
             from models.service import Service
             from models.solution import Solution
             from models.pricing import PricingPlan
             from extractors.intelligence_extractor import extract_company_intelligence
-            from extractors.pricing_extractor import extract_pricing_data
 
-            intel = extract_company_intelligence(full_html, homepage)
+            intel = await asyncio.to_thread(extract_company_intelligence, full_html, homepage)
 
             if intel:
                 await db.execute(delete(CompanyProfile).where(CompanyProfile.competitor_id == competitor_id))
@@ -359,7 +364,7 @@ async def run_crawl(competitor_id: str, crawl_run_id: str, db_factory) -> None:
                 f"URL: {p['url']}\n{p.get('content', {}).get('main_text', '')}"
                 for p in pricing_pages[:4]
             )
-            extracted_plans = extract_pricing_data(pricing_text)
+            extracted_plans = await asyncio.to_thread(extract_pricing_data, pricing_text)
             pricing_source_url = pricing_pages[0]["url"] if pricing_pages else homepage
 
             all_prices = []

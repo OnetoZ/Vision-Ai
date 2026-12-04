@@ -1,3 +1,4 @@
+import asyncio
 import json
 import uuid
 from typing import Any, Dict, List, Optional
@@ -328,7 +329,7 @@ Respond ONLY with a valid JSON array of these 5 objects. No markdown fences or e
 """
 
     try:
-        parsed, model_used = generate_json_with_gemini(prompt, timeout=60)
+        parsed, model_used = await asyncio.to_thread(generate_json_with_gemini, prompt, 60)
         insights_data = parsed if isinstance(parsed, list) else [parsed]
     except Exception as exc:
         raise HTTPException(

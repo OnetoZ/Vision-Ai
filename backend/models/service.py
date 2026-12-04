@@ -9,7 +9,7 @@ class Service(Base):
 
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     competitor_id = Column(String, ForeignKey("competitors.id", ondelete="CASCADE"), nullable=False, index=True)
-    crawl_run_id = Column(String, ForeignKey("crawl_runs.id"), nullable=True)
+    crawl_run_id = Column(String, ForeignKey("crawl_runs.id", ondelete="SET NULL"), nullable=True)
     
     name = Column(String, nullable=False)
     url = Column(String, nullable=True)
@@ -21,5 +21,5 @@ class Service(Base):
     pricing = Column(String, nullable=True)
     
     source_url = Column(String, nullable=True)
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
-    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))

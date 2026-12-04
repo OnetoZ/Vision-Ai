@@ -43,25 +43,24 @@ const Reports = () => {
   const navigate = useNavigate();
   const { competitors } = useCompetitors();
   const { generateInsights } = useInsights();
-  const defaultUrl = competitors?.[0]?.url || 'https://www.onetoztechnologies.com/';
+  const defaultUrl = competitors?.[0]?.url || '';
 
   const [inputUrl, setInputUrl] = useState(defaultUrl);
   const [activeUrl, setActiveUrl] = useState(defaultUrl);
   const [device, setDevice] = useState<'mobile' | 'desktop'>('mobile');
   const [auditTimestamp, setAuditTimestamp] = useState<number>(() => Date.now());
   const [expandedSection, setExpandedSection] = useState<string | null>('performance');
-  const [showPassed, setShowPassed] = useState<Record<string, boolean>>({});
   const [waterfallSort, setWaterfallSort] = useState<'order' | 'size' | 'time'>('order');
   const [waterfallFilter, setWaterfallFilter] = useState<string>('ALL');
 
-  // Sync initial URL if competitors load
+  // Sync initial URL once competitors load
   useEffect(() => {
-    if (competitors && competitors.length > 0 && activeUrl === 'https://www.onetoztechnologies.com/') {
-      const firstUrl = competitors[0].url;
-      setInputUrl(firstUrl);
-      setActiveUrl(firstUrl);
+    if (competitors && competitors.length > 0 && !activeUrl) {
+      const selfSite = competitors.find((c) => c.competitor_type === 'self') || competitors[0];
+      setInputUrl(selfSite.url);
+      setActiveUrl(selfSite.url);
     }
-  }, [competitors]);
+  }, [competitors, activeUrl]);
 
   const { data: audit, isLoading, isFetching, isError, error } = useVisionReport(activeUrl, device, auditTimestamp);
 
@@ -108,10 +107,6 @@ const Reports = () => {
 
   const toggleSection = (section: string) => {
     setExpandedSection(expandedSection === section ? null : section);
-  };
-
-  const togglePassed = (section: string) => {
-    setShowPassed((prev) => ({ ...prev, [section]: !prev[section] }));
   };
 
   const handleExportJson = () => {
@@ -201,7 +196,7 @@ const Reports = () => {
                   type="text"
                   value={inputUrl}
                   onChange={(e) => setInputUrl(e.target.value)}
-                  placeholder="Enter any domain (e.g. https://www.kalviumlabs.ai/)"
+                  placeholder="Enter any domain (e.g. https://example.com)"
                   className="w-full pl-10 pr-4 py-2.5 bg-background/60 border border-border rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all font-mono"
                 />
               </div>

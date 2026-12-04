@@ -153,21 +153,3 @@ export const useSEOGaps = () => {
     enabled: !!user,
   });
 };
-
-export const useCompetitorScans = (competitorId?: string) => {
-  const { user } = useAuth();
-  return useQuery({
-    queryKey: ['scans', competitorId, user?.id],
-    queryFn: async (): Promise<CrawlRun[]> => {
-      try {
-        const data = await fetchApi(`/crawls/${competitorId}`);
-        if (Array.isArray(data)) return data as CrawlRun[];
-        if (data && Array.isArray((data as any).crawls)) return (data as any).crawls as CrawlRun[];
-        return [];
-      } catch {
-        return [];
-      }
-    },
-    enabled: !!user && !!competitorId,
-  });
-};

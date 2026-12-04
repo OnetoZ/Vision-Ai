@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Bell, Shield, Database, Palette, User, CheckCircle2, XCircle, RefreshCw } from 'lucide-react';
+import { Database, Palette, User, CheckCircle2, XCircle, RefreshCw } from 'lucide-react';
+import { useTheme } from 'next-themes';
 import { useQuery } from '@tanstack/react-query';
 import AppLayout from '@/components/layout/AppLayout';
 import Header from '@/components/layout/Header';
@@ -13,6 +14,7 @@ import { toast } from 'sonner';
 
 const Settings = () => {
   const { user, updateUser } = useAuthContext();
+  const { resolvedTheme, setTheme } = useTheme();
   const [fullName, setFullName] = useState(user?.full_name || '');
   const [brandName, setBrandName] = useState(user?.brand_name || '');
   const [websiteUrl, setWebsiteUrl] = useState(user?.website_url || '');
@@ -127,35 +129,6 @@ const Settings = () => {
           </div>
         </div>
 
-        {/* Notification Settings */}
-        <div className="glass-card rounded-xl p-6">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="p-2 rounded-lg bg-primary/20 text-primary">
-              <Bell className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="font-semibold text-foreground">Notifications</h3>
-              <p className="text-sm text-muted-foreground">Configure alert preferences</p>
-            </div>
-          </div>
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="font-medium text-foreground">Price Change Alerts</p>
-                <p className="text-sm text-muted-foreground">Get notified when competitors change pricing</p>
-              </div>
-              <Switch defaultChecked />
-            </div>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="font-medium text-foreground">New Content Alerts</p>
-                <p className="text-sm text-muted-foreground">Notify when competitors publish new content</p>
-              </div>
-              <Switch defaultChecked />
-            </div>
-          </div>
-        </div>
-
         {/* Appearance */}
         <div className="glass-card rounded-xl p-6">
           <div className="flex items-center gap-3 mb-6">
@@ -172,7 +145,10 @@ const Settings = () => {
               <p className="font-medium text-foreground">Dark Mode</p>
               <p className="text-sm text-muted-foreground">Use dark theme across the application</p>
             </div>
-            <Switch defaultChecked />
+            <Switch
+              checked={resolvedTheme !== 'light'}
+              onCheckedChange={(checked) => setTheme(checked ? 'dark' : 'light')}
+            />
           </div>
         </div>
       </div>

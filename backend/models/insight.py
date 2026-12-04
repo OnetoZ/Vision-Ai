@@ -8,7 +8,7 @@ class AIInsight(Base):
     __tablename__ = "ai_insights"
 
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     competitor_id = Column(String, ForeignKey("competitors.id", ondelete="CASCADE"), nullable=True)
     report_id = Column(String, ForeignKey("vision_reports.id", ondelete="SET NULL"), nullable=True)
     target_url = Column(String, nullable=True)
@@ -25,4 +25,4 @@ class AIInsight(Base):
     priority = Column(String, default="medium")  # high/medium/low
     is_read = Column(Boolean, default=False)
     is_actioned = Column(Boolean, default=False)
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))

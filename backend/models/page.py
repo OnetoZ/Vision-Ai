@@ -36,4 +36,4 @@ class Page(Base):
     has_twitter_tags = Column(Boolean, default=False)
     schema_types = Column(Text, nullable=True)  # JSON array
     raw_content_hash = Column(String, nullable=True)
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))

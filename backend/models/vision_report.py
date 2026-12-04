@@ -23,4 +23,4 @@ class VisionReport(Base):
     seo_score = Column(Integer, nullable=False)
     agentic_browsing_score = Column(Integer, nullable=False)
     report_json = Column(Text, nullable=False)
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))

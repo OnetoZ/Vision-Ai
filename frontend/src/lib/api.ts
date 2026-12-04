@@ -3,7 +3,7 @@
  */
 
 const getApiUrl = () => {
-    let base = (import.meta.env.VITE_API_URL || '/api').trim();
+    const base = (import.meta.env.VITE_API_URL || '/api').trim();
     return base.replace(/\/+$/, '');
 };
 
@@ -55,11 +55,23 @@ export const fetchApi = async (endpoint: string, options: RequestInit = {}) => {
         return null;
     }
 
-    let data;
-    try {
-        data = await response.json();
-    } catch (error: unknown) {
-        data = null;
+    const contentType = response.headers.get('content-type') || '';
+    const rawText = await response.text();
+
+    let data = null;
+    if (rawText) {
+        try {
+            data = JSON.parse(rawText);
+        } catch {
+            if (contentType.includes('text/html') && import.meta.env.PROD) {
+                throw new ApiError(
+                    response.status || 502,
+                    'API returned HTML instead of JSON. Configure VITE_API_URL to point to your deployed FastAPI backend.',
+                    null
+                );
+            }
+            data = null;
+        }
     }
 
     if (!response.ok) {

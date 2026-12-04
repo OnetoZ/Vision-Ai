@@ -82,10 +82,10 @@ const Auth = () => {
           password,
           full_name: fullName,
           mobile_number: mobileNumber,
-          brand_name: "",
-          website_url: "",
-          industry: "",
-          target_audience: "",
+          brand_name: brandName,
+          website_url: websiteUrl,
+          industry,
+          target_audience: targetAudience,
         }),
       });
 
@@ -232,22 +232,26 @@ const Auth = () => {
                   )}
                 </Button>
 
-                <div className="relative my-2 w-full">
-                  <div className="absolute inset-0 flex items-center">
-                    <span className="w-full border-t border-border" />
-                  </div>
-                  <div className="relative flex justify-center text-xs uppercase">
-                    <span className="bg-background px-2 text-muted-foreground">
-                      Or continue with
-                    </span>
-                  </div>
-                </div>
-                <div className="flex justify-center w-full">
-                  <GoogleLogin
-                    onSuccess={handleGoogleSuccess}
-                    onError={() => toast.error('Google login failed')}
-                  />
-                </div>
+                {import.meta.env.VITE_GOOGLE_CLIENT_ID && (
+                  <>
+                    <div className="relative my-2 w-full">
+                      <div className="absolute inset-0 flex items-center">
+                        <span className="w-full border-t border-border" />
+                      </div>
+                      <div className="relative flex justify-center text-xs uppercase">
+                        <span className="bg-background px-2 text-muted-foreground">
+                          Or continue with
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex justify-center w-full">
+                      <GoogleLogin
+                        onSuccess={handleGoogleSuccess}
+                        onError={() => toast.error('Google login failed')}
+                      />
+                    </div>
+                  </>
+                )}
               </CardFooter>
             </form>
           </TabsContent>
@@ -411,22 +415,26 @@ const Auth = () => {
 
                 {step === 1 && (
                   <>
-                    <div className="relative my-2 w-full">
-                      <div className="absolute inset-0 flex items-center">
-                        <span className="w-full border-t border-border" />
-                      </div>
-                      <div className="relative flex justify-center text-xs uppercase">
-                        <span className="bg-background px-2 text-muted-foreground">
-                          Or sign up with
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex justify-center w-full">
-                      <GoogleLogin
-                        onSuccess={handleGoogleSuccess}
-                        onError={() => toast.error('Google signup failed')}
-                      />
-                    </div>
+                    {import.meta.env.VITE_GOOGLE_CLIENT_ID && (
+                      <>
+                        <div className="relative my-2 w-full">
+                          <div className="absolute inset-0 flex items-center">
+                            <span className="w-full border-t border-border" />
+                          </div>
+                          <div className="relative flex justify-center text-xs uppercase">
+                            <span className="bg-background px-2 text-muted-foreground">
+                              Or sign up with
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex justify-center w-full">
+                          <GoogleLogin
+                            onSuccess={handleGoogleSuccess}
+                            onError={() => toast.error('Google signup failed')}
+                          />
+                        </div>
+                      </>
+                    )}
                   </>
                 )}
               </CardFooter>

@@ -31,11 +31,6 @@ class CompetitorResponse(BaseModel):
         from_attributes = True
 
 
-class CompetitorWithScan(CompetitorResponse):
-    latest_crawl_status: str | None = None
-    latest_seo_score: int | None = None
-
-
 class CrawlStatusResponse(BaseModel):
     id: str
     competitor_id: str
